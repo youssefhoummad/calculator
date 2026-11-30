@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:icon="@drawable/sc_sci" android:shortcutId="sci" android:enabled="true" android:shortcutShortLabel="@string/sc_sci" android:shortcutLongLabel="@string/sc_sci">
+        <intent android:action="android.intent.action.MAIN" android:targetPackage="com.temzit.calculator" android:targetClass="com.temzit.calculator.MainActivity">
+            <extra android:name="mode" android:value="sci"/>
+        </intent>
+    </shortcut>
+    <shortcut android:icon="@drawable/sc_conv" android:shortcutId="conv" android:enabled="true" android:shortcutShortLabel="@string/sc_conv" android:shortcutLongLabel="@string/sc_conv">
+        <intent android:action="android.intent.action.MAIN" android:targetPackage="com.temzit.calculator" android:targetClass="com.temzit.calculator.MainActivity">
+            <extra android:name="mode" android:value="conv"/>
+        </intent>
+    </shortcut>
+</shortcuts>

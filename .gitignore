@@ -1,0 +1,9 @@
+*.jks
+*.keystore
+*.p12
+*.properties
+keys/
+out/
+*.apk
+*.zip
+.pw
