@@ -1,0 +1,221 @@
+package com.temzit.calculator;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** UI strings. Arabic text is the key and the Arabic value; English is looked up here. Pure Java, unit tested. */
+final class Strings {
+    private Strings() {}
+
+    static final Map<String, String> EN = new HashMap<>();
+
+    private static void p(String ar, String en) {
+        if (EN.put(ar, en) != null) throw new IllegalStateException("duplicate key " + ar);
+    }
+
+    static {
+        p("المحول", "Converter");
+        p("الحاسبة", "Calculator");
+        p("السجل", "History");
+        p("نسخ النتيجة", "Copy result");
+        p("تم نسخ النتيجة", "Result copied");
+        p("خطأ", "Error");
+        p("لا يمكن القسمة على صفر", "Cannot divide by zero");
+        p("صيغة غير صالحة", "Invalid format");
+        p("مسح كل السجل؟", "Clear all history?");
+        p("مسح", "Clear");
+        p("إلغاء", "Cancel");
+        p("لا يوجد سجل", "No history");
+        p("اللغة", "Language");
+        p("لغة النظام", "System language");
+        // converter categories
+        p("الطول", "Length");
+        p("الكتلة", "Mass");
+        p("المساحة", "Area");
+        p("الوقت", "Time");
+        p("مالية", "Finance");
+        p("البيانات", "Data");
+        p("التاريخ", "Date");
+        p("الخصم", "Discount");
+        p("الحجم", "Volume");
+        p("نظام الأرقام", "Number system");
+        p("السرعة", "Speed");
+        p("درجة الحرارة", "Temperature");
+        p("كتلة الجسم", "BMI");
+        p("مؤشر كتلة الجسم", "Body mass index");
+        // length
+        p("متر", "Meter");
+        p("كيلومتر", "Kilometer");
+        p("سنتيمتر", "Centimeter");
+        p("ملليمتر", "Millimeter");
+        p("ميل", "Mile");
+        p("ياردة", "Yard");
+        p("قدم", "Foot");
+        p("بوصة", "Inch");
+        p("ميل بحري", "Nautical mile");
+        // mass
+        p("كيلوغرام", "Kilogram");
+        p("غرام", "Gram");
+        p("ملّيغرام", "Milligram");
+        p("طن", "Metric ton");
+        p("رطل", "Pound");
+        p("أونصة", "Ounce");
+        p("ستون", "Stone");
+        // area
+        p("متر مربع", "Square meter");
+        p("كيلومتر مربع", "Square kilometer");
+        p("هكتار", "Hectare");
+        p("سنتيمتر مربع", "Square centimeter");
+        p("فدان", "Acre");
+        p("قدم مربع", "Square foot");
+        p("بوصة مربعة", "Square inch");
+        p("ياردة مربعة", "Square yard");
+        p("ميل مربع", "Square mile");
+        // time
+        p("ثانية", "Second");
+        p("ملي ثانية", "Millisecond");
+        p("دقيقة", "Minute");
+        p("ساعة", "Hour");
+        p("يوم", "Day");
+        p("أسبوع", "Week");
+        p("شهر", "Month");
+        p("سنة", "Year");
+        // data
+        p("بت", "Bit");
+        p("بايت", "Byte");
+        p("كيلوبايت", "Kilobyte");
+        p("ميغابايت", "Megabyte");
+        p("غيغابايت", "Gigabyte");
+        p("تيرابايت", "Terabyte");
+        // speed
+        p("متر/ثانية", "Meter/second");
+        p("كيلومتر/ساعة", "Kilometer/hour");
+        p("ميل/ساعة", "Mile/hour");
+        p("عقدة", "Knot");
+        p("قدم/ثانية", "Foot/second");
+        // volume
+        p("لتر", "Liter");
+        p("ملّيلتر", "Milliliter");
+        p("متر مكعب", "Cubic meter");
+        p("غالون أمريكي", "US gallon");
+        p("كوب", "Cup");
+        p("ملعقة كبيرة", "Tablespoon");
+        p("ملعقة صغيرة", "Teaspoon");
+        p("قدم مكعب", "Cubic foot");
+        p("بوصة مكعبة", "Cubic inch");
+        p("باينت أمريكي", "US pint");
+        // temperature
+        p("مئوية", "Celsius");
+        p("فهرنهايت", "Fahrenheit");
+        p("كلفن", "Kelvin");
+        // discount
+        p("السعر الأصلي", "Original price");
+        p("نسبة الخصم %", "Discount %");
+        p("السعر بعد الخصم", "Price after discount");
+        p("قيمة التوفير", "You save");
+        // number systems
+        p("ثنائي", "Binary");
+        p("ثماني", "Octal");
+        p("عشري", "Decimal");
+        p("سداسي عشري", "Hexadecimal");
+        // finance
+        p("الأساسي", "Principal");
+        p("أدخل القيمة", "Enter amount");
+        p("الاستثمار", "Investment");
+        p("القرض", "Loan");
+        p("سعر الفائدة (%)", "Interest rate (%)");
+        p(" سنة و ", " yr ");
+        p(" شهر", " mo");
+        p("المدة", "Term");
+        p("القسط الشهري", "Monthly payment");
+        p("إجمالي المبلغ", "Total amount");
+        p("إجمالي الفائدة", "Total interest");
+        p("القيمة النهائية", "Final value");
+        p("إجمالي الأرباح", "Total earnings");
+        p("أشهر", "Months");
+        p("سنوات", "Years");
+        p("موافق", "OK");
+        // BMI
+        p("الجنس: ", "Gender: ");
+        p("ذكر", "Male");
+        p("أنثى", "Female");
+        p("العمر", "Age");
+        p("أدخل العمر", "Enter age");
+        p("الطول (سم)", "Height (cm)");
+        p("أدخل الطول", "Enter height");
+        p("الوزن (كجم)", "Weight (kg)");
+        p("أدخل الوزن", "Enter weight");
+        p("أدخل الطول والوزن", "Enter height and weight");
+        p("نقص في الوزن", "Underweight");
+        p("وزن طبيعي", "Normal weight");
+        p("زيادة في الوزن", "Overweight");
+        p("سمنة", "Obese");
+        p("التصنيف", "Category");
+        p("الوزن الصحي", "Healthy weight");
+        p("%.1f - %.1f كجم", "%.1f - %.1f kg");
+        p("التصنيف أعلاه للبالغين، ويختلف لمن هم أقل من 20 سنة.", "The category above is for adults and differs for people under 20.");
+        p("حول مؤشر كتلة الجسم (BMI)", "About body mass index (BMI)");
+        p("هو عبارة عن وزن الشخص بالكيلوغرام مقسوم على مربع طوله بالأمتار. يعتبر مؤشر كتلة الجسم (BMI) طريقة سهلة لفحص فئة الوزن.",
+                "BMI is a person's weight in kilograms divided by the square of their height in meters. It is a simple way to check a weight category.");
+        p("احسب", "Calculate");
+        // dates
+        p("يناير", "January");
+        p("فبراير", "February");
+        p("مارس", "March");
+        p("أبريل", "April");
+        p("مايو", "May");
+        p("يونيو", "June");
+        p("يوليو", "July");
+        p("أغسطس", "August");
+        p("سبتمبر", "September");
+        p("أكتوبر", "October");
+        p("نوفمبر", "November");
+        p("ديسمبر", "December");
+        p("من", "From");
+        p("إلى", "To");
+        p("الفرق", "Difference");
+        p("أيام", "Days");
+        p("المجموع: ", "Total: ");
+        p(" يوم", " days");
+        p("يوم واحد", "1 day");
+    }
+
+    static boolean hasArabic(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x0600 && c <= 0x06FF) return true;
+        }
+        return false;
+    }
+
+    /** Translate an Arabic source string. Strings with no entry (numbers, symbols) pass through. */
+    static String tr(String ar, boolean arabic) {
+        if (arabic || ar == null) return ar;
+        String e = EN.get(ar);
+        return e != null ? e : ar;
+    }
+
+    static String[] trAll(String[] ar, boolean arabic) {
+        String[] o = new String[ar.length];
+        for (int i = 0; i < ar.length; i++) o[i] = tr(ar[i], arabic);
+        return o;
+    }
+
+    /** "1 yr 6 mo" / "1 سنة و 6 شهر". */
+    static String term(int y, int m, boolean arabic) {
+        return arabic ? y + " سنة و " + m + " شهر" : y + " yr " + m + " mo";
+    }
+
+    /** "Total: 1 day" / "المجموع: 1 يوم". */
+    static String totalDays(String grouped, long days, boolean arabic) {
+        if (arabic) return "المجموع: " + grouped + " يوم";
+        return "Total: " + grouped + (days == 1 ? " day" : " days");
+    }
+
+    /** "30 November 2026" / "30 نوفمبر 2026". */
+    static String date(int day, int month1to12, int year, boolean arabic) {
+        String[] ar = {"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
+        String name = ar[month1to12 - 1];
+        return day + " " + tr(name, arabic) + " " + year;
+    }
+}

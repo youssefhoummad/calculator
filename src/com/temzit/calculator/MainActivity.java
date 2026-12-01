@@ -51,16 +51,47 @@ public class MainActivity extends Activity {
     TextView tvTop, tvMain;
     LinearLayout kpHolder;
 
+    /** true = Arabic UI (right-to-left layout), false = English UI (left-to-right). */
+    boolean rtl;
+
+    /** Resolve the UI language: saved choice "ar" / "en", or "system" (default) = English only if the phone language is English, otherwise Arabic. */
+    static boolean resolveArabic(String pref, String systemLang) {
+        if ("ar".equals(pref)) return true;
+        if ("en".equals(pref)) return false;
+        return !"en".equals(systemLang);
+    }
+
     @Override protected void attachBaseContext(Context b) {
         Configuration c = new Configuration(b.getResources().getConfiguration());
+        String sysLang = c.getLocales().get(0).getLanguage();
+        rtl = resolveArabic(b.getSharedPreferences("calc", MODE_PRIVATE).getString("lang", "system"), sysLang);
         c.setLocale(Locale.US);
         super.attachBaseContext(b.createConfigurationContext(c));
+    }
+
+    boolean tablet() { return getResources().getConfiguration().smallestScreenWidthDp >= 600; }
+    boolean landscape() { return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE; }
+    /** Wide two-pane layout: tablet in landscape. */
+    boolean twoPane() { return tablet() && landscape(); }
+
+    String tr(String ar) { return Strings.tr(ar, rtl); }
+    String[] tr(String[] ar) { return Strings.trAll(ar, rtl); }
+    /** Gravity of the start side (right in Arabic, left in English) and of the end side. */
+    int ST() { return rtl ? Gravity.RIGHT : Gravity.LEFT; }
+    int EN() { return rtl ? Gravity.LEFT : Gravity.RIGHT; }
+    /** Add two views to a row: startV at the start side, endV at the end side (row is a physical-LTR LinearLayout). */
+    void pair(LinearLayout row, View startV, ViewGroup.LayoutParams ps, View endV, ViewGroup.LayoutParams pe) {
+        if (rtl) { row.addView(endV, pe); row.addView(startV, ps); }
+        else { row.addView(startV, ps); row.addView(endV, pe); }
     }
 
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
         dn = getResources().getDisplayMetrics().density;
         sp = getSharedPreferences("calc", MODE_PRIVATE);
+        // phones stay portrait-only; tablets rotate freely
+        setRequestedOrientation(tablet() ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         sci = sp.getBoolean("sci", false);
         deg = sp.getBoolean("deg", true);
         getWindow().setStatusBarColor(BG);
@@ -76,10 +107,20 @@ public class MainActivity extends Activity {
         }
         if (s == null) applyMode(getIntent());
         showMain();
+        String openCat = s == null && getIntent() != null ? getIntent().getStringExtra("cat") : null;
+        if (openCat != null && openCat.matches("\\d+")) {
+            int ci = Integer.parseInt(openCat);
+            if (ci < cats.length) showCategory(cats[ci].name);
+        }
     }
 
     void applyMode(android.content.Intent in) {
         if (in == null) return;
+        String lg = in.getStringExtra("lang");
+        if (("ar".equals(lg) || "en".equals(lg) || "system".equals(lg)) && !lg.equals(sp.getString("lang", "system"))) {
+            sp.edit().putString("lang", lg).apply();
+            rtl = resolveArabic(lg, Locale.getDefault().getLanguage());
+        }
         String m = in.getStringExtra("mode");
         if ("sci".equals(m)) { tab = 0; sci = true; sp.edit().putBoolean("sci", true).apply(); }
         else if ("conv".equals(m)) tab = 1;
@@ -115,7 +156,7 @@ public class MainActivity extends Activity {
 
     TextView tv(String t, float sp, int color, int gravity) {
         TextView v = new TextView(this);
-        v.setText(t);
+        v.setText(tr(t));
         v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         v.setTextColor(color);
         v.setGravity(gravity);
@@ -129,7 +170,11 @@ public class MainActivity extends Activity {
 
     void setScreen(View v) {
         root.removeAllViews();
-        root.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        if (tablet()) {
+            int maxW = dp(twoPane() ? 980 : 560);
+            int w = Math.min(getResources().getDisplayMetrics().widthPixels, maxW);
+            root.addView(v, new FrameLayout.LayoutParams(w, -1, Gravity.CENTER_HORIZONTAL));
+        } else root.addView(v, new FrameLayout.LayoutParams(-1, -1));
     }
 
     FrameLayout topBar(String title, boolean main) {
@@ -140,6 +185,7 @@ public class MainActivity extends Activity {
 
     View iconBtn(int type, int color, int gravity, View.OnClickListener l) {
         IconView v = new IconView(this, type, color, 24);
+        if (!rtl && type == Icons.BACK) v.setScaleX(-1);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(56), dp(56), gravity | Gravity.CENTER_VERTICAL);
         v.setLayoutParams(p);
         v.setOnClickListener(l);
@@ -152,8 +198,8 @@ public class MainActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         FrameLayout h = topBar("", true);
-        h.addView(iconBtn(Icons.DOTS, 0xFF222222, Gravity.LEFT, v -> showMenu(v)));
-        h.addView(iconBtn(Icons.COLLAPSE, 0xFF222222, Gravity.RIGHT, v -> {
+        h.addView(iconBtn(Icons.DOTS, 0xFF222222, EN(), v -> showMenu(v)));
+        h.addView(iconBtn(Icons.COLLAPSE, 0xFF222222, ST(), v -> {
             if (tab == 0) { kpHidden = !kpHidden; applyKpVisibility(); }
         }));
         LinearLayout tabs = new LinearLayout(this);
@@ -165,8 +211,7 @@ public class MainActivity extends Activity {
         t0.setPadding(dp(16), dp(10), dp(16), dp(10));
         t1.setOnClickListener(v -> { tab = 1; showMain(); });
         t0.setOnClickListener(v -> { tab = 0; showMain(); });
-        tabs.addView(t1);
-        tabs.addView(t0);
+        pair(tabs, t0, new LinearLayout.LayoutParams(-2, -2), t1, new LinearLayout.LayoutParams(-2, -2));
         h.addView(tabs);
         col.addView(h);
         if (tab == 0) col.addView(calcBody(), lp(-1, 0, 1));
@@ -176,19 +221,34 @@ public class MainActivity extends Activity {
 
     void showMenu(View anchor) {
         PopupMenu m = new PopupMenu(this, anchor);
-        m.getMenu().add(0, 1, 0, "السجل");
-        if (tab == 0) m.getMenu().add(0, 2, 1, "نسخ النتيجة");
+        m.getMenu().add(0, 1, 0, tr("السجل"));
+        if (tab == 0) m.getMenu().add(0, 2, 1, tr("نسخ النتيجة"));
+        m.getMenu().add(0, 3, 2, tr("اللغة"));
         m.setOnMenuItemClickListener(i -> {
             if (i.getItemId() == 1) showHistory();
+            else if (i.getItemId() == 3) chooseLanguage();
             else {
                 String r = err != null ? "" : ex.toString();
                 ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(ClipData.newPlainText("r", r));
-                Toast.makeText(this, "تم نسخ النتيجة", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, tr("تم نسخ النتيجة"), Toast.LENGTH_SHORT).show();
             }
             return true;
         });
         m.show();
+    }
+
+    void chooseLanguage() {
+        final String[] codes = {"system", "ar", "en"};
+        String[] names = {tr("لغة النظام"), "العربية", "English"};
+        String cur = sp.getString("lang", "system");
+        int sel = 0;
+        for (int i = 0; i < codes.length; i++) if (codes[i].equals(cur)) sel = i;
+        new AlertDialog.Builder(this).setTitle(tr("اللغة")).setSingleChoiceItems(names, sel, (d, w) -> {
+            sp.edit().putString("lang", codes[w]).apply();
+            d.dismiss();
+            recreate();
+        }).setNegativeButton(tr("إلغاء"), null).show();
     }
 
     // ---------- calculator ----------
@@ -209,11 +269,18 @@ public class MainActivity extends Activity {
         tvMain.setAutoSizeTextTypeUniformWithConfiguration(28, 58, 2, TypedValue.COMPLEX_UNIT_SP);
         disp.addView(tvTop, lp(-1, dp(34), 0));
         disp.addView(tvMain, lp(-1, dp(74), 0));
-        col.addView(disp, lp(-1, 0, 1));
         kpHolder = new LinearLayout(this);
         kpHolder.setOrientation(LinearLayout.VERTICAL);
         kpHolder.setPadding(dp(21), 0, dp(21), dp(10));
-        col.addView(kpHolder, lp(-1, -2, 0));
+        if (twoPane()) {
+            // tablet landscape: display on the start side, keypad on the end side
+            col.setOrientation(LinearLayout.HORIZONTAL);
+            kpHolder.setGravity(Gravity.CENTER_VERTICAL);
+            pair(col, disp, lp(0, -1, 1), kpHolder, lp(0, -1, 1));
+        } else {
+            col.addView(disp, lp(-1, 0, 1));
+            col.addView(kpHolder, lp(-1, -2, 0));
+        }
         buildCalcKeypad();
         applyKpVisibility();
         updateDisplay();
@@ -241,7 +308,7 @@ public class MainActivity extends Activity {
                     {"π", "1", "2", "3", "+"},
                     {"SW", "e", "0", ".", "="}};
         }
-        int rh = sci ? 60 : 74;
+        int rh = twoPane() ? (sci ? 56 : 84) : sci ? 60 : 74;
         for (String[] r : rows) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -420,7 +487,7 @@ public class MainActivity extends Activity {
     void updateDisplay() {
         if (tvMain == null) return;
         if (err != null) {
-            tvMain.setText(err);
+            tvMain.setText(tr(err));
             tvTop.setText("");
             return;
         }
@@ -451,10 +518,10 @@ public class MainActivity extends Activity {
 
     View subHeader(String title, int right, int left, View.OnClickListener lc) {
         FrameLayout h = topBar(title, false);
-        h.addView(iconBtn(Icons.BACK, 0xFF222222, Gravity.RIGHT, v -> { screen = 0; showMain(); }));
+        h.addView(iconBtn(Icons.BACK, 0xFF222222, ST(), v -> { screen = 0; showMain(); }));
         TextView t = tv(title, 22, Color.BLACK, Gravity.CENTER);
         h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        if (left >= 0) h.addView(iconBtn(left, 0xFF222222, Gravity.LEFT, lc));
+        if (left >= 0) h.addView(iconBtn(left, 0xFF222222, EN(), lc));
         return h;
     }
 
@@ -463,9 +530,9 @@ public class MainActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(subHeader("السجل", Icons.BACK, Icons.TRASH, v -> {
-            new AlertDialog.Builder(this).setMessage("مسح كل السجل؟")
-                    .setPositiveButton("مسح", (d, w) -> { sp.edit().remove("h").apply(); showHistory(); })
-                    .setNegativeButton("إلغاء", null).show();
+            new AlertDialog.Builder(this).setMessage(tr("مسح كل السجل؟"))
+                    .setPositiveButton(tr("مسح"), (d, w) -> { sp.edit().remove("h").apply(); showHistory(); })
+                    .setNegativeButton(tr("إلغاء"), null).show();
         }));
         ScrollView sv = new ScrollView(this);
         LinearLayout list = new LinearLayout(this);
@@ -498,7 +565,7 @@ public class MainActivity extends Activity {
                         sp2.topMargin = dp(18);
                         list.addView(sep, sp2);
                     }
-                    TextView d = tv(day, 15, DATEC, Gravity.RIGHT);
+                    TextView d = tv(day, 15, DATEC, ST());
                     d.setTextDirection(View.TEXT_DIRECTION_LTR);
                     LinearLayout.LayoutParams dl = lp(-1, -2, 0);
                     dl.topMargin = dp(18);
@@ -550,15 +617,12 @@ public class MainActivity extends Activity {
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         sv.addView(list);
-        for (int r = 0; r < cats.length; r += 3) {
+        final int cols = tablet() ? (twoPane() ? 5 : 4) : 3;
+        for (int r = 0; r < cats.length; r += cols) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int c = 2; c >= 0; c--) {
-                int i = r + (2 - c);
-                // RTL: first item at the right, so put it last in the LTR row
-            }
-            View[] cells = new View[3];
-            for (int c = 0; c < 3; c++) {
+            View[] cells = new View[cols];
+            for (int c = 0; c < cols; c++) {
                 int i = r + c;
                 if (i >= cats.length) { cells[c] = new View(this); continue; }
                 final Cat ct = cats[i];
@@ -575,7 +639,8 @@ public class MainActivity extends Activity {
                 cell.setOnClickListener(v -> showCategory(ct.name));
                 cells[c] = cell;
             }
-            for (int c = 2; c >= 0; c--) row.addView(cells[c], lp(0, -2, 1));
+            if (rtl) for (int c = cols - 1; c >= 0; c--) row.addView(cells[c], lp(0, -2, 1));
+            else for (int c = 0; c < cols; c++) row.addView(cells[c], lp(0, -2, 1));
             list.addView(row, lp(-1, -2, 0));
         }
         col.addView(sv, lp(-1, 0, 1));
@@ -678,7 +743,8 @@ public class MainActivity extends Activity {
         return p;
     }
 
-    View units(String[] names, double[] fac, int u0, int u1, boolean temp) {
+    View units(String[] namesAr, double[] fac, int u0, int u1, boolean temp) {
+        final String[] names = tr(namesAr);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         final StringBuilder[] raw = {new StringBuilder("1"), new StringBuilder()};
@@ -695,7 +761,7 @@ public class MainActivity extends Activity {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(18), dp(10), dp(18), dp(12));
-            un[i] = tv("", 15, 0xFF555555, Gravity.RIGHT);
+            un[i] = tv("", 15, 0xFF555555, ST());
             un[i].setPadding(0, dp(6), 0, dp(6));
             un[i].setOnClickListener(v -> new AlertDialog.Builder(this).setItems(names, (d, w) -> {
                 unit[idx] = w;
@@ -745,7 +811,7 @@ public class MainActivity extends Activity {
     View numSys() {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        final String[] names = {"ثنائي", "ثماني", "عشري", "سداسي عشري"};
+        final String[] names = tr(new String[]{"ثنائي", "ثماني", "عشري", "سداسي عشري"});
         final int[] bases = {2, 8, 10, 16};
         final StringBuilder raw = new StringBuilder("10");
         final int[] act = {2};
@@ -762,13 +828,12 @@ public class MainActivity extends Activity {
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setGravity(Gravity.CENTER_VERTICAL);
             card.setPadding(dp(18), dp(10), dp(18), dp(10));
-            TextView nm = tv(names[i], 15, 0xFF555555, Gravity.RIGHT);
-            val[i] = tv("", 26, Color.BLACK, Gravity.LEFT);
+            TextView nm = tv(names[i], 15, 0xFF555555, ST());
+            val[i] = tv("", 26, Color.BLACK, EN());
             val[i].setTextDirection(View.TEXT_DIRECTION_LTR);
             val[i].setMaxLines(1);
             val[i].setAutoSizeTextTypeUniformWithConfiguration(14, 26, 2, TypedValue.COMPLEX_UNIT_SP);
-            card.addView(val[i], lp(0, dp(40), 1));
-            card.addView(nm, lp(-2, -2, 0));
+            pair(card, nm, lp(-2, -2, 0), val[i], lp(0, dp(40), 1));
             card.setOnClickListener(v -> {
                 BigInteger cur = parseBase(raw.toString(), bases[act[0]]);
                 act[0] = idx;
@@ -833,7 +898,7 @@ public class MainActivity extends Activity {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(18), dp(8), dp(18), dp(10));
-            TextView lb = tv(labels[i], 14, 0xFF666666, Gravity.RIGHT);
+            TextView lb = tv(labels[i], 14, 0xFF666666, ST());
             val[i] = tv("", 26, Color.BLACK, Gravity.RIGHT);
             val[i].setTextDirection(View.TEXT_DIRECTION_LTR);
             val[i].setMaxLines(1);
@@ -863,12 +928,11 @@ public class MainActivity extends Activity {
             for (String[] r : out) {
                 LinearLayout row = new LinearLayout(this);
                 row.setPadding(dp(10), dp(8), dp(10), dp(8));
-                TextView a = tv(r[1], 22, Color.BLACK, Gravity.LEFT);
+                TextView a = tv(r[1], 22, Color.BLACK, EN());
                 a.setTextDirection(View.TEXT_DIRECTION_LTR);
                 a.setTypeface(Typeface.DEFAULT_BOLD);
-                TextView b = tv(r[0], 16, 0xFF666666, Gravity.RIGHT);
-                row.addView(a, lp(0, -2, 1));
-                row.addView(b, lp(-2, -2, 0));
+                TextView b = tv(r[0], 16, 0xFF666666, ST());
+                pair(row, b, lp(-2, -2, 0), a, lp(0, -2, 1));
                 res.addView(row, lp(-1, -2, 0));
             }
         };
@@ -888,8 +952,8 @@ public class MainActivity extends Activity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(27), dp(10), dp(27), 0);
-        c.addView(tv(label, lblSp, lblColor, Gravity.RIGHT), lp(-1, -2, 0));
-        TextView v = sb.length() == 0 ? tv(hint, 26, 0xFFBDBDBD, Gravity.RIGHT) : tv(Engine.fmtInput(sb.toString()), 26, Color.BLACK, Gravity.RIGHT);
+        c.addView(tv(label, lblSp, lblColor, ST()), lp(-1, -2, 0));
+        TextView v = sb.length() == 0 ? tv(hint, 26, 0xFFBDBDBD, ST()) : tv(Engine.fmtInput(sb.toString()), 26, Color.BLACK, ST());
         v.setTextDirection(View.TEXT_DIRECTION_ANY_RTL);
         v.setPadding(0, dp(8), 0, dp(8));
         c.addView(v, lp(-1, -2, 0));
@@ -902,15 +966,15 @@ public class MainActivity extends Activity {
 
     View radio(String text, boolean on, Runnable tap) {
         LinearLayout r = new LinearLayout(this);
-        r.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
-        r.setPadding(dp(8), dp(10), dp(27), dp(10));
+        r.setGravity(Gravity.CENTER_VERTICAL | ST());
+        if (rtl) r.setPadding(dp(8), dp(10), dp(27), dp(10)); else r.setPadding(dp(27), dp(10), dp(8), dp(10));
         View dot = new View(this);
         dot.setBackground(on ? rr(Color.WHITE, 13, OR, 6) : rr(0xFFD3D3D3, 13, 0, 0));
         LinearLayout.LayoutParams dp0 = lp(dp(26), dp(26), 0);
-        dp0.leftMargin = dp(10);
+        if (rtl) dp0.leftMargin = dp(10); else dp0.rightMargin = dp(10);
         TextView t = tv(text, 18, Color.BLACK, Gravity.CENTER);
-        r.addView(t, lp(-2, -2, 0));
-        r.addView(dot, dp0);
+        pair(r, dot, dp0, t, lp(-2, -2, 0));
+        if (false) r.addView(t);
         r.setOnClickListener(x -> tap.run());
         return r;
     }
@@ -937,8 +1001,8 @@ public class MainActivity extends Activity {
             holder.addView(ufield("الأساسي", Color.BLACK, 18, "أدخل القيمة", raw[0], act[0] == 0, () -> { act[0] = 0; render[0].run(); }));
             LinearLayout rd = new LinearLayout(this);
             rd.setPadding(0, dp(14), 0, dp(6));
-            rd.addView(radio("الاستثمار", !loan[0], () -> { loan[0] = false; render[0].run(); }), lp(0, -2, 1));
-            rd.addView(radio("القرض", loan[0], () -> { loan[0] = true; render[0].run(); }), lp(0, -2, 1));
+            pair(rd, radio("القرض", loan[0], () -> { loan[0] = true; render[0].run(); }), lp(0, -2, 1),
+                    radio("الاستثمار", !loan[0], () -> { loan[0] = false; render[0].run(); }), lp(0, -2, 1));
             holder.addView(rd, lp(-1, -2, 0));
             LinearLayout rt = new LinearLayout(this);
             rt.setGravity(Gravity.CENTER_VERTICAL);
@@ -948,19 +1012,23 @@ public class MainActivity extends Activity {
             pill.setBackground(rr(0xFFEFEFEF, 10, act[0] == 1 ? OR : 0xFFEFEFEF, 2));
             pill.setPadding(dp(8), dp(6), dp(8), dp(6));
             pill.setOnClickListener(x -> { act[0] = 1; render[0].run(); });
-            rt.addView(pill, lp(dp(84), -2, 0));
             View sp0 = new View(this);
-            rt.addView(sp0, lp(0, 1, 1));
-            rt.addView(tv("سعر الفائدة (%)", 18, Color.BLACK, Gravity.RIGHT), lp(-2, -2, 0));
+            // label at the start side, rate pill at the end side
+            if (rtl) { rt.addView(pill, lp(dp(84), -2, 0)); rt.addView(sp0, lp(0, 1, 1)); rt.addView(tv("سعر الفائدة (%)", 18, Color.BLACK, ST()), lp(-2, -2, 0)); }
+            else { rt.addView(tv("سعر الفائدة (%)", 18, Color.BLACK, ST()), lp(-2, -2, 0)); rt.addView(sp0, lp(0, 1, 1)); rt.addView(pill, lp(dp(84), -2, 0)); }
             holder.addView(rt, lp(-1, -2, 0));
             LinearLayout du = new LinearLayout(this);
             du.setGravity(Gravity.CENTER_VERTICAL);
             du.setPadding(dp(27), dp(14), dp(27), dp(14));
-            du.addView(new IconView(this, Icons.CHEV, 0xFF888888, 20), lp(dp(28), dp(28), 0));
-            TextView dv = tv(term[0] + " سنة و " + term[1] + " شهر", 16, 0xFF888888, Gravity.LEFT);
-            dv.setPadding(dp(6), 0, 0, 0);
-            du.addView(dv, lp(0, -2, 1));
-            du.addView(tv("المدة", 18, Color.BLACK, Gravity.RIGHT), lp(-2, -2, 0));
+            IconView chev = new IconView(this, Icons.CHEV, 0xFF888888, 20);
+            if (!rtl) chev.setScaleX(-1);
+            TextView dv = tv(Strings.term(term[0], term[1], rtl), 16, 0xFF888888, EN());
+            if (rtl) dv.setPadding(dp(6), 0, 0, 0); else dv.setPadding(0, 0, dp(6), 0);
+            LinearLayout dEnd = new LinearLayout(this);
+            dEnd.setGravity(Gravity.CENTER_VERTICAL);
+            pair(dEnd, dv, lp(0, -2, 1), chev, lp(dp(28), dp(28), 0));
+            if (rtl) { du.addView(chev, lp(dp(28), dp(28), 0)); du.addView(dv, lp(0, -2, 1)); du.addView(tv("المدة", 18, Color.BLACK, ST()), lp(-2, -2, 0)); }
+            else { du.addView(tv("المدة", 18, Color.BLACK, ST()), lp(-2, -2, 0)); du.addView(dv, lp(0, -2, 1)); du.addView(chev, lp(dp(28), dp(28), 0)); }
             du.setOnClickListener(x -> termSheet(term, () -> render[0].run()));
             holder.addView(du, lp(-1, -2, 0));
             double p = num(raw[0]), rate = num(raw[1]);
@@ -1029,8 +1097,7 @@ public class MainActivity extends Activity {
         cy.setGravity(Gravity.CENTER_HORIZONTAL);
         cy.addView(tv("سنوات", 14, 0xFF666666, Gravity.CENTER));
         cy.addView(y);
-        pk.addView(cm, lp(0, -2, 1));
-        pk.addView(cy, lp(0, -2, 1));
+        pair(pk, cy, lp(0, -2, 1), cm, lp(0, -2, 1));
         c.addView(pk, lp(-1, -2, 0));
         LinearLayout bt = new LinearLayout(this);
         TextView ok = tv("موافق", 17, Color.WHITE, Gravity.CENTER);
@@ -1045,10 +1112,8 @@ public class MainActivity extends Activity {
         });
         cancel.setOnClickListener(x -> dlg.dismiss());
         LinearLayout.LayoutParams b1 = lp(0, dp(52), 1), b2 = lp(0, dp(52), 1);
-        b1.rightMargin = dp(6);
-        b2.leftMargin = dp(6);
-        bt.addView(ok, b1);
-        bt.addView(cancel, b2);
+        if (rtl) { b1.rightMargin = dp(6); b2.leftMargin = dp(6); bt.addView(ok, b1); bt.addView(cancel, b2); }
+        else { b2.rightMargin = dp(6); b1.leftMargin = dp(6); bt.addView(cancel, b2); bt.addView(ok, b1); }
         c.addView(bt, lp(-1, -2, 0));
         dlg.setContentView(c);
         Window w = dlg.getWindow();
@@ -1077,11 +1142,12 @@ public class MainActivity extends Activity {
             top.setGravity(Gravity.BOTTOM);
             LinearLayout gb = new LinearLayout(this);
             gb.setOrientation(LinearLayout.VERTICAL);
-            gb.setPadding(dp(27), dp(10), 0, 0);
-            gb.addView(tv("الجنس: " + (male[0] ? "ذكر" : "أنثى"), 15, LBL, Gravity.LEFT), lp(-2, -2, 0));
+            if (rtl) gb.setPadding(dp(27), dp(10), 0, 0); else gb.setPadding(0, dp(10), dp(27), 0);
+            gb.addView(tv(tr("الجنس: ") + tr(male[0] ? "ذكر" : "أنثى"), 15, LBL, Gravity.LEFT), lp(-2, -2, 0));
             LinearLayout gr = new LinearLayout(this);
             gr.setPadding(0, dp(8), 0, 0);
-            for (int i = 0; i < 2; i++) {
+            for (int ii = 0; ii < 2; ii++) {
+                final int i = rtl ? ii : 1 - ii;
                 final boolean isMale = i == 1;
                 boolean on = male[0] == isMale;
                 LinearLayout b = new LinearLayout(this);
@@ -1096,9 +1162,8 @@ public class MainActivity extends Activity {
                 gr.addView(b, p);
             }
             gb.addView(gr, lp(dp(108), -2, 0));
-            top.addView(gb, lp(dp(135), -2, 0));
             View af = ufield("العمر", LBL, 15, "أدخل العمر", raw[0], act[0] == 0, () -> { act[0] = 0; render[0].run(); });
-            top.addView(af, lp(0, -2, 1));
+            pair(top, af, lp(0, -2, 1), gb, lp(dp(135), -2, 0));
             holder.addView(top, lp(-1, -2, 0));
             holder.addView(ufield("الطول (سم)", LBL, 15, "أدخل الطول", raw[1], act[0] == 1, () -> { act[0] = 1; render[0].run(); }));
             holder.addView(ufield("الوزن (كجم)", LBL, 15, "أدخل الوزن", raw[2], act[0] == 2, () -> { act[0] = 2; render[0].run(); }));
@@ -1115,10 +1180,10 @@ public class MainActivity extends Activity {
                     String cat = b < 18.5 ? "نقص في الوزن" : b < 25 ? "وزن طبيعي" : b < 30 ? "زيادة في الوزن" : "سمنة";
                     card.addView(resRow("مؤشر كتلة الجسم", String.format(Locale.US, "%.1f", b)));
                     card.addView(resRow("التصنيف", cat));
-                    card.addView(resRow("الوزن الصحي", String.format(Locale.US, "%.1f - %.1f كجم", 18.5 * h * h, 24.9 * h * h)));
+                    card.addView(resRow("الوزن الصحي", String.format(Locale.US, tr("%.1f - %.1f كجم"), 18.5 * h * h, 24.9 * h * h)));
                     double age = num(raw[0]);
                     if (raw[0].length() > 0 && age < 20) {
-                        TextView n = tv("التصنيف أعلاه للبالغين، ويختلف لمن هم أقل من 20 سنة.", 13, 0xFF888888, Gravity.RIGHT);
+                        TextView n = tv("التصنيف أعلاه للبالغين، ويختلف لمن هم أقل من 20 سنة.", 13, 0xFF888888, ST());
                         n.setPadding(dp(10), dp(4), dp(10), dp(4));
                         card.addView(n);
                     }
@@ -1127,10 +1192,10 @@ public class MainActivity extends Activity {
                 cp.setMargins(dp(27), dp(16), dp(27), 0);
                 holder.addView(card, cp);
             }
-            TextView ab = tv("حول مؤشر كتلة الجسم (BMI)", 16, 0xFF666666, Gravity.RIGHT);
+            TextView ab = tv("حول مؤشر كتلة الجسم (BMI)", 16, 0xFF666666, ST());
             ab.setPadding(dp(27), dp(20), dp(27), dp(4));
             holder.addView(ab);
-            TextView at = tv("هو عبارة عن وزن الشخص بالكيلوغرام مقسوم على مربع طوله بالأمتار. يعتبر مؤشر كتلة الجسم (BMI) طريقة سهلة لفحص فئة الوزن.", 13, 0xFF888888, Gravity.RIGHT);
+            TextView at = tv("هو عبارة عن وزن الشخص بالكيلوغرام مقسوم على مربع طوله بالأمتار. يعتبر مؤشر كتلة الجسم (BMI) طريقة سهلة لفحص فئة الوزن.", 13, 0xFF888888, ST());
             at.setPadding(dp(27), 0, dp(27), dp(12));
             at.setLineSpacing(dp(4), 1f);
             holder.addView(at);
@@ -1151,7 +1216,7 @@ public class MainActivity extends Activity {
     static final String[] MONTHS = {"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
 
     String dlong(LocalDate d) {
-        return d.getDayOfMonth() + " " + MONTHS[d.getMonthValue() - 1] + " " + d.getYear();
+        return Strings.date(d.getDayOfMonth(), d.getMonthValue(), d.getYear(), rtl);
     }
 
     void pick(LocalDate cur, java.util.function.Consumer<LocalDate> cb) {
@@ -1180,12 +1245,13 @@ public class MainActivity extends Activity {
                 LinearLayout row = new LinearLayout(this);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(27), dp(22), dp(27), dp(22));
-                row.addView(new IconView(this, Icons.UPDOWN, 0xFF9A9A9A, 20), lp(dp(24), dp(30), 0));
-                TextView t = tv(dlong(d[i]), 29, act[0] == i ? OR : Color.BLACK, Gravity.LEFT);
+                IconView ud = new IconView(this, Icons.UPDOWN, 0xFF9A9A9A, 20);
+                TextView t = tv(dlong(d[i]), rtl ? 29 : 24, act[0] == i ? OR : Color.BLACK, EN());
                 t.setTypeface(Typeface.DEFAULT_BOLD);
-                t.setPadding(dp(8), 0, 0, 0);
-                row.addView(t, lp(0, -2, 1));
-                row.addView(tv(i == 0 ? "من" : "إلى", 20, Color.BLACK, Gravity.RIGHT), lp(-2, -2, 0));
+                if (rtl) t.setPadding(dp(8), 0, 0, 0); else t.setPadding(0, 0, dp(8), 0);
+                TextView fl = tv(i == 0 ? "من" : "إلى", 20, Color.BLACK, ST());
+                if (rtl) { row.addView(ud, lp(dp(24), dp(30), 0)); row.addView(t, lp(0, -2, 1)); row.addView(fl, lp(-2, -2, 0)); }
+                else { row.addView(fl, lp(-2, -2, 0)); row.addView(t, lp(0, -2, 1)); row.addView(ud, lp(dp(24), dp(30), 0)); }
                 row.setOnClickListener(x -> { act[0] = di; render[0].run(); pick(d[di], v -> { d[di] = v; render[0].run(); }); });
                 holder.addView(row, lp(-1, -2, 0));
             }
@@ -1201,6 +1267,7 @@ public class MainActivity extends Activity {
             LinearLayout cols = new LinearLayout(this);
             int[] vals = {pr.getDays(), pr.getMonths(), pr.getYears()};
             String[] nm = {"أيام", "أشهر", "سنوات"};
+            if (!rtl) { vals = new int[]{vals[2], vals[1], vals[0]}; nm = new String[]{nm[2], nm[1], nm[0]}; }
             for (int i = 0; i < 3; i++) {
                 LinearLayout c = new LinearLayout(this);
                 c.setOrientation(LinearLayout.VERTICAL);
@@ -1214,7 +1281,8 @@ public class MainActivity extends Activity {
             card.addView(cols, lp(-1, -2, 0));
             card.addView(divider(0), mlp(dp(1), 16, 16));
             LinearLayout sm = new LinearLayout(this);
-            for (int i = 1; i >= 0; i--) {
+            for (int ii = 0; ii < 2; ii++) {
+                final int i = rtl ? 1 - ii : ii;
                 LinearLayout c = new LinearLayout(this);
                 c.setOrientation(LinearLayout.VERTICAL);
                 c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1226,7 +1294,7 @@ public class MainActivity extends Activity {
             }
             card.addView(sm, lp(-1, -2, 0));
             long days = ChronoUnit.DAYS.between(lo, hi);
-            TextView dd = tv("المجموع: " + Engine.group(String.valueOf(days)) + " يوم", 15, 0xFF888888, Gravity.CENTER);
+            TextView dd = tv(Strings.totalDays(Engine.group(String.valueOf(days)), days, rtl), 15, 0xFF888888, Gravity.CENTER);
             dd.setPadding(0, dp(14), 0, 0);
             card.addView(dd);
             LinearLayout.LayoutParams cp = lp(-1, -2, 0);
@@ -1248,12 +1316,11 @@ public class MainActivity extends Activity {
     View resRow(String label, String value) {
         LinearLayout row = new LinearLayout(this);
         row.setPadding(dp(10), dp(8), dp(10), dp(8));
-        TextView a = tv(value, 18, Color.BLACK, Gravity.LEFT);
+        TextView a = tv(value, 18, Color.BLACK, EN());
         a.setTypeface(Typeface.DEFAULT_BOLD);
         a.setTextDirection(View.TEXT_DIRECTION_ANY_RTL);
-        TextView b = tv(label, 16, 0xFF666666, Gravity.RIGHT);
-        row.addView(a, lp(0, -2, 1));
-        row.addView(b, lp(-2, -2, 0));
+        TextView b = tv(label, 16, 0xFF666666, ST());
+        pair(row, b, lp(-2, -2, 0), a, lp(0, -2, 1));
         return row;
     }
 }
