@@ -16,10 +16,11 @@ ar = [t for t, _ in texts if re.search('[\u0600-\u06FF]', t)]
 errs = []
 expect = sys.argv[4] if len(sys.argv) > 4 else 'any'
 if 'com.temzit.calculator' not in pkgs: errs.append('app not on screen (crash or wrong screen): %r' % sorted(p for p in pkgs if p))
-EN_WELCOME, AR_WELCOME = 'A simple, fast calculator', 'حاسبة بسيطة وسريعة'
+WEL = ['A simple, fast calculator', 'A complete converter', 'Floating mini calculator', 'حاسبة بسيطة وسريعة', 'محول شامل', 'حاسبة عائمة']
 all_text = ' '.join(t for t, _ in texts)
-if expect == 'welcome' and not (EN_WELCOME in all_text or AR_WELCOME in all_text): errs.append('welcome screen not shown')
-if expect == 'nowelcome' and (EN_WELCOME in all_text or AR_WELCOME in all_text): errs.append('welcome shown again')
+shown = any(w in all_text for w in WEL)
+if expect == 'welcome' and not shown: errs.append('welcome screen not shown')
+if expect == 'nowelcome' and shown: errs.append('welcome shown again')
 if lang == 'en' and ar: errs.append('Arabic text in English mode: %r' % ar[:5])
 if lang == 'ar' and not ar: errs.append('no Arabic text in Arabic mode')
 if bad: errs.append('views beyond screen width: %r' % bad[:5])

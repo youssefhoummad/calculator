@@ -306,7 +306,7 @@ public class MainActivity extends Activity {
             d.setBackground(rr(i == page ? 0xFFFF8719 : 0xFFD9D9D9, 5, 0, 0));
             LinearLayout.LayoutParams dpm = lp(dp(i == page ? 24 : 10), dp(10), 0);
             dpm.setMargins(dp(4), 0, dp(4), 0);
-            dots.addView(d, dpm);
+            if (rtl) dots.addView(d, 0, dpm); else dots.addView(d, dpm);
         }
         LinearLayout.LayoutParams dl = lp(-1, dp(32), 0);
         col.addView(dots, dl);
