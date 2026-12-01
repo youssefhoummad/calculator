@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
 
     // calculator state
     final StringBuilder ex = new StringBuilder();
-    boolean done, deg = true, second, sci, kpHidden;
+    boolean done, deg = true, second, sci;
     String err, topText = "";
     TextView tvTop, tvMain;
     LinearLayout kpHolder;
@@ -199,9 +199,6 @@ public class MainActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         FrameLayout h = topBar("", true);
         h.addView(iconBtn(Icons.DOTS, 0xFF222222, EN(), v -> showMenu(v)));
-        h.addView(iconBtn(Icons.COLLAPSE, 0xFF222222, ST(), v -> {
-            if (tab == 0) { kpHidden = !kpHidden; applyKpVisibility(); }
-        }));
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setLayoutParams(new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -288,7 +285,7 @@ public class MainActivity extends Activity {
     }
 
     void applyKpVisibility() {
-        if (kpHolder != null) kpHolder.setVisibility(kpHidden ? View.GONE : View.VISIBLE);
+        if (kpHolder != null) kpHolder.setVisibility(View.VISIBLE);
     }
 
     void buildCalcKeypad() {

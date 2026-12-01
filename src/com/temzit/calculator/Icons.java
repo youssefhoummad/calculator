@@ -6,13 +6,12 @@ import android.graphics.Path;
 import android.graphics.RectF;
 
 final class Icons {
-    static final int DOTS = 0, COLLAPSE = 1, TRASH = 2, BACK = 3, BACKSPACE = 4, SWAP = 5;
+    static final int DOTS = 0, TRASH = 2, BACK = 3, BACKSPACE = 4, SWAP = 5;
     static final int LENGTH = 10, MASS = 11, AREA = 12, TIME = 13, FINANCE = 14, DATA = 15, DATE = 16,
             DISCOUNT = 17, VOLUME = 18, NUMSYS = 19, SPEED = 20, TEMP = 21, BMI = 22, MALE = 23, FEMALE = 24;
     static final int UPDOWN = 6, CHEV = 7;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static final int HOLE = 0xFFF8F8F8;
 
     static void draw(Canvas c, int t, float cx, float cy, float s, int color) {
         float ox = cx - s / 2f, oy = cy - s / 2f;
@@ -25,14 +24,6 @@ final class Icons {
             case DOTS:
                 P.setStyle(Paint.Style.FILL);
                 for (int i = 0; i < 3; i++) c.drawCircle(ox + s * .5f, oy + s * (.2f + .3f * i), s * .07f, P);
-                break;
-            case COLLAPSE:
-                ln(c, ox, oy, s, .1f, .1f, .45f, .45f);
-                ln(c, ox, oy, s, .45f, .45f, .45f, .2f);
-                ln(c, ox, oy, s, .45f, .45f, .2f, .45f);
-                ln(c, ox, oy, s, .9f, .9f, .55f, .55f);
-                ln(c, ox, oy, s, .55f, .55f, .55f, .8f);
-                ln(c, ox, oy, s, .55f, .55f, .8f, .55f);
                 break;
             case TRASH:
                 ln(c, ox, oy, s, .15f, .25f, .85f, .25f);
@@ -80,8 +71,7 @@ final class Icons {
                 ln(c, ox, oy, s, .3f, .5f, .65f, .85f);
                 break;
             default:
-                P.setStyle(Paint.Style.FILL);
-                filled(c, t, ox, oy, s, color);
+                outline(c, t, ox, oy, s);
         }
     }
 
@@ -93,153 +83,129 @@ final class Icons {
         return new RectF(ox + s * a, oy + s * b, ox + s * cc, oy + s * d);
     }
 
-    private static void hole(Canvas c, Runnable r) {
-        int col = P.getColor();
-        P.setColor(HOLE);
-        r.run();
-        P.setColor(col);
-    }
-
-    private static void filled(Canvas c, int t, float ox, float oy, float s, int color) {
-        P.setStrokeWidth(s * 0.07f);
+    /** One consistent set: 24-unit grid, rounded outline strokes, no fills. */
+    private static void outline(Canvas c, int t, float ox, float oy, float s) {
+        P.setStyle(Paint.Style.STROKE);
+        P.setStrokeWidth(s * 0.08f);
         switch (t) {
-            case LENGTH:
-                c.drawRoundRect(r(ox, oy, s, .08f, .3f, .92f, .7f), s * .08f, s * .08f, P);
-                hole(c, () -> {
-                    for (int i = 0; i < 4; i++) c.drawCircle(ox + s * (.24f + .17f * i), oy + s * .5f, s * .035f, P);
-                });
-                break;
-            case MASS: {
-                Path p = new Path();
-                p.moveTo(ox + s * .12f, oy + s * .9f);
-                p.lineTo(ox + s * .88f, oy + s * .9f);
-                p.lineTo(ox + s * .74f, oy + s * .36f);
-                p.lineTo(ox + s * .26f, oy + s * .36f);
-                p.close();
-                c.drawPath(p, P);
-                c.drawCircle(ox + s * .5f, oy + s * .24f, s * .13f, P);
+            case LENGTH: { // ruler with ticks
+                c.drawRoundRect(r(ox, oy, s, .08f, .3f, .92f, .7f), s * .1f, s * .1f, P);
+                for (int i = 0; i < 4; i++) {
+                    float x = .27f + .15f * i;
+                    ln(c, ox, oy, s, x, .3f, x, i % 2 == 0 ? .5f : .43f);
+                }
                 break;
             }
-            case AREA:
-                c.drawRoundRect(r(ox, oy, s, .12f, .12f, .88f, .88f), s * .1f, s * .1f, P);
-                hole(c, () -> {
-                    P.setStyle(Paint.Style.STROKE);
-                    ln(c, ox, oy, s, .3f, .7f, .7f, .3f);
-                    ln(c, ox, oy, s, .22f, .5f, .5f, .22f);
-                    ln(c, ox, oy, s, .5f, .78f, .78f, .5f);
-                    P.setStyle(Paint.Style.FILL);
-                });
-                break;
-            case TIME:
-                c.drawCircle(ox + s * .5f, oy + s * .5f, s * .4f, P);
-                hole(c, () -> {
-                    P.setStyle(Paint.Style.STROKE);
-                    ln(c, ox, oy, s, .5f, .5f, .5f, .25f);
-                    ln(c, ox, oy, s, .5f, .5f, .68f, .58f);
-                    P.setStyle(Paint.Style.FILL);
-                });
-                break;
-            case FINANCE:
-                c.drawCircle(ox + s * .5f, oy + s * .3f, s * .24f, P);
-                c.drawRoundRect(r(ox, oy, s, .08f, .62f, .92f, .9f), s * .1f, s * .1f, P);
-                hole(c, () -> {
-                    P.setTextSize(s * .3f);
-                    P.setTextAlign(Paint.Align.CENTER);
-                    c.drawText("$", ox + s * .5f, oy + s * .4f, P);
-                });
-                break;
-            case DATA:
-                c.drawRoundRect(r(ox, oy, s, .08f, .3f, .92f, .78f), s * .12f, s * .12f, P);
-                hole(c, () -> {
-                    P.setStyle(Paint.Style.STROKE);
-                    ln(c, ox, oy, s, .2f, .64f, .55f, .64f);
-                    P.setStyle(Paint.Style.FILL);
-                    c.drawCircle(ox + s * .78f, oy + s * .64f, s * .04f, P);
-                });
-                break;
-            case DATE:
-                c.drawRoundRect(r(ox, oy, s, .12f, .2f, .88f, .9f), s * .1f, s * .1f, P);
-                c.drawRoundRect(r(ox, oy, s, .27f, .08f, .35f, .3f), s * .04f, s * .04f, P);
-                c.drawRoundRect(r(ox, oy, s, .65f, .08f, .73f, .3f), s * .04f, s * .04f, P);
-                hole(c, () -> c.drawRect(r(ox, oy, s, .12f, .42f, .88f, .46f), P));
-                break;
-            case DISCOUNT: {
+            case MASS: { // weight
                 Path p = new Path();
-                p.moveTo(ox + s * .1f, oy + s * .14f);
-                p.lineTo(ox + s * .52f, oy + s * .14f);
-                p.lineTo(ox + s * .92f, oy + s * .54f);
-                p.lineTo(ox + s * .54f, oy + s * .92f);
-                p.lineTo(ox + s * .1f, oy + s * .48f);
+                p.moveTo(ox + s * .3f, oy + s * .36f);
+                p.lineTo(ox + s * .16f, oy + s * .86f);
+                p.lineTo(ox + s * .84f, oy + s * .86f);
+                p.lineTo(ox + s * .7f, oy + s * .36f);
                 p.close();
                 c.drawPath(p, P);
-                hole(c, () -> c.drawCircle(ox + s * .28f, oy + s * .32f, s * .07f, P));
+                c.drawCircle(ox + s * .5f, oy + s * .22f, s * .1f, P);
                 break;
             }
-            case VOLUME: {
+            case AREA: // square with corner marks
+                c.drawRoundRect(r(ox, oy, s, .16f, .16f, .84f, .84f), s * .08f, s * .08f, P);
+                ln(c, ox, oy, s, .16f, .5f, .5f, .16f);
+                ln(c, ox, oy, s, .5f, .84f, .84f, .5f);
+                break;
+            case TIME: // clock
+                c.drawCircle(ox + s * .5f, oy + s * .5f, s * .38f, P);
+                ln(c, ox, oy, s, .5f, .3f, .5f, .5f);
+                ln(c, ox, oy, s, .5f, .5f, .64f, .58f);
+                break;
+            case FINANCE: // coin
+                c.drawCircle(ox + s * .5f, oy + s * .5f, s * .38f, P);
+                P.setStyle(Paint.Style.FILL);
+                P.setTextSize(s * .44f);
+                P.setTextAlign(Paint.Align.CENTER);
+                c.drawText("$", ox + s * .5f, oy + s * .65f, P);
+                P.setStyle(Paint.Style.STROKE);
+                break;
+            case DATA: { // database cylinder
+                c.drawOval(r(ox, oy, s, .2f, .1f, .8f, .34f), P);
+                ln(c, ox, oy, s, .2f, .22f, .2f, .78f);
+                ln(c, ox, oy, s, .8f, .22f, .8f, .78f);
+                c.drawArc(r(ox, oy, s, .2f, .66f, .8f, .9f), 0, 180, false, P);
+                c.drawArc(r(ox, oy, s, .2f, .38f, .8f, .62f), 0, 180, false, P);
+                break;
+            }
+            case DATE: // calendar
+                c.drawRoundRect(r(ox, oy, s, .14f, .2f, .86f, .88f), s * .1f, s * .1f, P);
+                ln(c, ox, oy, s, .14f, .42f, .86f, .42f);
+                ln(c, ox, oy, s, .32f, .1f, .32f, .28f);
+                ln(c, ox, oy, s, .68f, .1f, .68f, .28f);
+                break;
+            case DISCOUNT: { // percent in circle
+                c.drawCircle(ox + s * .5f, oy + s * .5f, s * .38f, P);
+                ln(c, ox, oy, s, .66f, .34f, .34f, .66f);
+                P.setStyle(Paint.Style.FILL);
+                c.drawCircle(ox + s * .36f, oy + s * .36f, s * .045f, P);
+                c.drawCircle(ox + s * .64f, oy + s * .64f, s * .045f, P);
+                P.setStyle(Paint.Style.STROKE);
+                break;
+            }
+            case VOLUME: { // cube
                 Path p = new Path();
-                p.moveTo(ox + s * .5f, oy + s * .06f);
-                p.lineTo(ox + s * .9f, oy + s * .28f);
-                p.lineTo(ox + s * .9f, oy + s * .72f);
-                p.lineTo(ox + s * .5f, oy + s * .94f);
-                p.lineTo(ox + s * .1f, oy + s * .72f);
-                p.lineTo(ox + s * .1f, oy + s * .28f);
+                p.moveTo(ox + s * .5f, oy + s * .1f);
+                p.lineTo(ox + s * .86f, oy + s * .3f);
+                p.lineTo(ox + s * .86f, oy + s * .7f);
+                p.lineTo(ox + s * .5f, oy + s * .9f);
+                p.lineTo(ox + s * .14f, oy + s * .7f);
+                p.lineTo(ox + s * .14f, oy + s * .3f);
                 p.close();
                 c.drawPath(p, P);
-                hole(c, () -> {
-                    P.setStyle(Paint.Style.STROKE);
-                    ln(c, ox, oy, s, .1f, .28f, .5f, .5f);
-                    ln(c, ox, oy, s, .9f, .28f, .5f, .5f);
-                    ln(c, ox, oy, s, .5f, .5f, .5f, .94f);
-                    P.setStyle(Paint.Style.FILL);
-                });
+                ln(c, ox, oy, s, .14f, .3f, .5f, .5f);
+                ln(c, ox, oy, s, .86f, .3f, .5f, .5f);
+                ln(c, ox, oy, s, .5f, .5f, .5f, .9f);
                 break;
             }
-            case NUMSYS:
-                P.setTextSize(s * .5f);
+            case NUMSYS: // binary digits
+                P.setStyle(Paint.Style.FILL);
+                P.setTextSize(s * .42f);
                 P.setFakeBoldText(true);
                 P.setTextAlign(Paint.Align.CENTER);
-                c.drawText("01", ox + s * .5f, oy + s * .64f, P);
+                c.drawText("01", ox + s * .5f, oy + s * .42f, P);
+                c.drawText("10", ox + s * .5f, oy + s * .84f, P);
                 P.setFakeBoldText(false);
-                break;
-            case SPEED:
-                c.drawArc(r(ox, oy, s, .08f, .2f, .92f, 1.04f), 180, 180, true, P);
-                c.drawRect(r(ox, oy, s, .08f, .6f, .92f, .66f), P);
-                hole(c, () -> {
-                    P.setStyle(Paint.Style.STROKE);
-                    ln(c, ox, oy, s, .5f, .62f, .66f, .4f);
-                    P.setStyle(Paint.Style.FILL);
-                });
-                break;
-            case TEMP:
-                c.drawRoundRect(r(ox, oy, s, .38f, .06f, .62f, .68f), s * .12f, s * .12f, P);
-                c.drawCircle(ox + s * .5f, oy + s * .76f, s * .18f, P);
                 P.setStyle(Paint.Style.STROKE);
-                ln(c, ox, oy, s, .76f, .16f, .76f, .22f);
-                ln(c, ox, oy, s, .76f, .32f, .76f, .38f);
-                P.setStyle(Paint.Style.FILL);
                 break;
-            case MALE:
-                c.drawCircle(ox + s * .5f, oy + s * .14f, s * .11f, P);
-                c.drawRoundRect(r(ox, oy, s, .3f, .3f, .7f, .96f), s * .16f, s * .16f, P);
+            case SPEED: // gauge
+                c.drawArc(r(ox, oy, s, .1f, .14f, .9f, .94f), 150, 240, false, P);
+                ln(c, ox, oy, s, .5f, .54f, .68f, .34f);
                 break;
-            case FEMALE: {
-                c.drawCircle(ox + s * .5f, oy + s * .14f, s * .11f, P);
-                Path p = new Path();
-                p.moveTo(ox + s * .4f, oy + s * .3f);
-                p.lineTo(ox + s * .6f, oy + s * .3f);
-                p.lineTo(ox + s * .86f, oy + s * .72f);
-                p.lineTo(ox + s * .14f, oy + s * .72f);
-                p.close();
-                c.drawPath(p, P);
-                c.drawRect(r(ox, oy, s, .42f, .7f, .58f, .96f), P);
+            case TEMP: { // thermometer
+                c.drawArc(r(ox, oy, s, .36f, .08f, .64f, .36f), 180, 180, false, P);
+                ln(c, ox, oy, s, .36f, .22f, .36f, .6f);
+                ln(c, ox, oy, s, .64f, .22f, .64f, .6f);
+                c.drawArc(r(ox, oy, s, .26f, .52f, .74f, .96f), -50, 280, false, P);
+                ln(c, ox, oy, s, .5f, .4f, .5f, .74f);
                 break;
             }
-            case BMI:
-                c.drawRoundRect(r(ox, oy, s, .1f, .12f, .9f, .88f), s * .14f, s * .14f, P);
-                hole(c, () -> {
-                    c.drawArc(r(ox, oy, s, .28f, .24f, .72f, .68f), 180, 180, true, P);
-                    c.drawRect(r(ox, oy, s, .3f, .72f, .7f, .76f), P);
-                });
+            case MALE: // person
+                c.drawCircle(ox + s * .5f, oy + s * .22f, s * .12f, P);
+                c.drawRoundRect(r(ox, oy, s, .3f, .42f, .7f, .94f), s * .16f, s * .16f, P);
+                break;
+            case FEMALE: { // person in dress
+                c.drawCircle(ox + s * .5f, oy + s * .22f, s * .12f, P);
+                Path p = new Path();
+                p.moveTo(ox + s * .42f, oy + s * .42f);
+                p.lineTo(ox + s * .58f, oy + s * .42f);
+                p.lineTo(ox + s * .78f, oy + s * .8f);
+                p.lineTo(ox + s * .22f, oy + s * .8f);
+                p.close();
+                c.drawPath(p, P);
+                ln(c, ox, oy, s, .42f, .8f, .42f, .94f);
+                ln(c, ox, oy, s, .58f, .8f, .58f, .94f);
+                break;
+            }
+            case BMI: // scale
+                c.drawRoundRect(r(ox, oy, s, .12f, .12f, .88f, .88f), s * .14f, s * .14f, P);
+                c.drawArc(r(ox, oy, s, .3f, .28f, .7f, .68f), 180, 180, false, P);
+                ln(c, ox, oy, s, .5f, .48f, .58f, .38f);
                 break;
         }
     }
