@@ -22,6 +22,7 @@ public class Tests {
         formatting();
         strings();
         language();
+        mini();
         sources(a.length > 0 ? a[0] : "src/com/temzit/calculator");
         System.out.println("passed=" + pass + " failed=" + fail);
         if (fail > 0) System.exit(1);
@@ -89,6 +90,43 @@ public class Tests {
             ok("month en " + m, !Strings.hasArabic(Strings.date(1, m, 2026, false)));
             ok("month ar " + m, Strings.hasArabic(Strings.date(1, m, 2026, true)));
         }
+    }
+
+    static MiniLogic keys(String... ks) { MiniLogic m = new MiniLogic(); for (String k : ks) m.press(k); return m; }
+
+    static void mini() {
+        eq("mini empty", "0", keys().main());
+        eq("mini digits", "123", keys("1", "2", "3").main());
+        eq("mini group", "1,234", keys("1", "2", "3", "4").main());
+        eq("mini leading zero", "5", keys("0", "0", "5").main());
+        eq("mini add", "5", keys("2", "+", "3", "=").main());
+        eq("mini prec", "14", keys("2", "+", "3", "×", "4", "=").main());
+        eq("mini minus", "1", keys("4", "−", "3", "=").main());
+        eq("mini div", "2.5", keys("5", "÷", "2", "=").main());
+        eq("mini op replace", "6", keys("2", "+", "×", "3", "=").main());
+        eq("mini op shown", "2+", keys("2", "+").main());
+        eq("mini one dot", "1.5", keys("1", ".", ".", "5").main());
+        eq("mini dot first", "0.5", keys(".", "5").main());
+        eq("mini div0 error", "خطأ", keys("1", "÷", "0", "=").main());
+        ok("mini error flag", keys("1", "÷", "0", "=").isError());
+        eq("mini error then digit", "7", keys("1", "÷", "0", "=", "7").main());
+        eq("mini continue after =", "10", keys("2", "+", "3", "=", "×", "2", "=").main());
+        eq("mini new number after =", "9", keys("2", "+", "3", "=", "9").main());
+        eq("mini backspace", "12", keys("1", "2", "3", "⌫").main());
+        eq("mini backspace after =", "0", keys("2", "+", "3", "=", "⌫").main());
+        eq("mini AC", "0", keys("1", "2", "AC").main());
+        eq("mini percent", "50%", keys("5", "0", "%").main());
+        eq("mini percent calc", "0.5", keys("5", "0", "%", "=").main());
+        eq("mini 200+10%", "220", keys("2", "0", "0", "+", "1", "0", "%", "=").main());
+        eq("mini negative start", "-5", keys("−", "5").raw());
+        eq("mini negative calc", "-2", keys("−", "5", "+", "3", "=").main().replace('\u2212', '-'));
+        eq("mini preview", "= 5", keys("2", "+", "3").top());
+        eq("mini no preview single", "", keys("2", "3").top());
+        eq("mini top after =", "2+3", keys("2", "+", "3", "=").top());
+        eq("mini trailing op preview", "= 2", keys("2", "+").top());
+        eq("mini max digits", "123456789012345", keys("1","2","3","4","5","6","7","8","9","0","1","2","3","4","5","6","7").raw());
+        eq("mini float", "0.3", keys("0", ".", "1", "+", "0", ".", "2", "=").main());
+        eq("mini ignores ops on empty", "0", keys("+", "×").main());
     }
 
     static String placeholders(String s) {

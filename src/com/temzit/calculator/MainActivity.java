@@ -70,7 +70,11 @@ public class MainActivity extends Activity {
     }
 
     boolean tablet() { return getResources().getConfiguration().smallestScreenWidthDp >= 600; }
-    boolean landscape() { return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE; }
+    boolean landscape() {
+        android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(m);
+        return m.widthPixels > m.heightPixels;
+    }
     /** Wide two-pane layout: tablet in landscape. */
     boolean twoPane() { return tablet() && landscape(); }
 
@@ -107,6 +111,16 @@ public class MainActivity extends Activity {
         }
         if (s == null) applyMode(getIntent());
         showMain();
+        String wl = s == null && getIntent() != null ? getIntent().getStringExtra("welcome") : null;
+        if ("skip".equals(wl)) sp.edit().putBoolean("welcomed", true).apply();
+        else if ("reset".equals(wl)) sp.edit().remove("welcomed").apply();
+        if (!sp.getBoolean("welcomed", false)) {
+            int pg = s == null && getIntent() != null ? getIntent().getIntExtra("page", 0) : 0;
+            showWelcome(Math.max(0, Math.min(2, pg)));
+            return;
+        }
+        if (s == null && getIntent() != null && "1".equals(getIntent().getStringExtra("float")) && FloatingCalcService.canDraw(this))
+            startForegroundService(new android.content.Intent(this, FloatingCalcService.class));
         String openCat = s == null && getIntent() != null ? getIntent().getStringExtra("cat") : null;
         if (openCat != null && openCat.matches("\\d+")) {
             int ci = Integer.parseInt(openCat);
@@ -140,7 +154,8 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (screen != 0) { screen = 0; showMain(); } else super.onBackPressed();
+        if (screen == 9) finishWelcome();
+        else if (screen != 0) { screen = 0; showMain(); } else super.onBackPressed();
     }
 
     // ---------- helpers ----------
@@ -172,7 +187,9 @@ public class MainActivity extends Activity {
         root.removeAllViews();
         if (tablet()) {
             int maxW = dp(twoPane() ? 980 : 560);
-            int w = Math.min(getResources().getDisplayMetrics().widthPixels, maxW);
+            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+            getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+            int w = Math.min(dm.widthPixels, maxW);
             root.addView(v, new FrameLayout.LayoutParams(w, -1, Gravity.CENTER_HORIZONTAL));
         } else root.addView(v, new FrameLayout.LayoutParams(-1, -1));
     }
@@ -199,6 +216,7 @@ public class MainActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         FrameLayout h = topBar("", true);
         h.addView(iconBtn(Icons.DOTS, 0xFF222222, EN(), v -> showMenu(v)));
+        h.addView(iconBtn(Icons.FLOAT, 0xFF222222, ST(), v -> startFloating()));
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setLayoutParams(new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -233,6 +251,122 @@ public class MainActivity extends Activity {
             return true;
         });
         m.show();
+    }
+
+    boolean pendingFloat;
+
+    // ---------- first-run welcome ----------
+    static final String[][] WELCOME = {
+        {"حاسبة بسيطة وسريعة", "حاسبة أساسية وعلمية مع سجل لعملياتك. تعمل بدون إنترنت."},
+        {"محول شامل", "الطول والكتلة والمساحة والوقت والبيانات والحجم والسرعة والحرارة، إضافة إلى التاريخ والخصم والمالية ونظام الأرقام وكتلة الجسم."},
+        {"حاسبة عائمة", "افتح حاسبة صغيرة فوق أي تطبيق من الزر في أعلى الشاشة. يطلب التطبيق إذن العرض فوق التطبيقات عند أول استخدام فقط."}};
+    static final int[] WELCOME_ICON = {Icons.BMI, Icons.LENGTH, Icons.FLOAT};
+
+    void showWelcome(final int page) {
+        screen = 9;
+        final LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(24), dp(16), dp(24), dp(24));
+        final boolean last = page == WELCOME.length - 1;
+        // Skip at the end side
+        TextView skip = tv("تخطي", 16, 0xFF8A8A8A, Gravity.CENTER);
+        skip.setPadding(dp(16), dp(12), dp(16), dp(12));
+        skip.setVisibility(last ? View.INVISIBLE : View.VISIBLE);
+        skip.setOnClickListener(v -> finishWelcome());
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(EN() | Gravity.CENTER_VERTICAL);
+        top.addView(skip);
+        col.addView(top, lp(-1, dp(56), 0));
+        // page content
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setGravity(Gravity.CENTER);
+        FrameLayout tile = new FrameLayout(this);
+        tile.setBackground(rr(0xFFFFE6CF, 40, 0, 0));
+        IconView ic = new IconView(this, WELCOME_ICON[page], 0xFFFF8719, 84);
+        tile.addView(ic, new FrameLayout.LayoutParams(dp(160), dp(160), Gravity.CENTER));
+        ic.setClickable(false);
+        body.addView(tile, lp(dp(160), dp(160), 0));
+        TextView t = tv(WELCOME[page][0], 28, Color.BLACK, Gravity.CENTER);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams tp = lp(-1, -2, 0);
+        tp.topMargin = dp(40);
+        body.addView(t, tp);
+        TextView b = tv(WELCOME[page][1], 17, 0xFF666666, Gravity.CENTER);
+        b.setLineSpacing(0, 1.25f);
+        LinearLayout.LayoutParams bp = lp(-1, -2, 0);
+        bp.topMargin = dp(16);
+        body.addView(b, bp);
+        col.addView(body, lp(-1, 0, 1));
+        // page dots
+        LinearLayout dots = new LinearLayout(this);
+        dots.setGravity(Gravity.CENTER);
+        for (int i = 0; i < WELCOME.length; i++) {
+            View d = new View(this);
+            d.setBackground(rr(i == page ? 0xFFFF8719 : 0xFFD9D9D9, 5, 0, 0));
+            LinearLayout.LayoutParams dpm = lp(dp(i == page ? 24 : 10), dp(10), 0);
+            dpm.setMargins(dp(4), 0, dp(4), 0);
+            dots.addView(d, dpm);
+        }
+        LinearLayout.LayoutParams dl = lp(-1, dp(32), 0);
+        col.addView(dots, dl);
+        TextView btn = tv(last ? "ابدأ" : "التالي", 19, Color.WHITE, Gravity.CENTER);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setBackground(rr(0xFFFF8719, 20, 0, 0));
+        btn.setOnClickListener(v -> { if (last) finishWelcome(); else showWelcome(page + 1); });
+        col.addView(btn, lp(-1, dp(64), 0));
+        // swipe: next page is toward the start side (left in English, right in Arabic)
+        final float[] x0 = {0};
+        col.setOnTouchListener((v, e) -> {
+            if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) x0[0] = e.getX();
+            else if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
+                float dx = e.getX() - x0[0];
+                if (Math.abs(dx) > dp(60)) {
+                    boolean forward = rtl ? dx > 0 : dx < 0;
+                    if (forward && page < WELCOME.length - 1) showWelcome(page + 1);
+                    else if (!forward && page > 0) showWelcome(page - 1);
+                }
+            }
+            return true;
+        });
+        setScreen(col);
+    }
+
+    void finishWelcome() {
+        sp.edit().putBoolean("welcomed", true).apply();
+        screen = 0;
+        showMain();
+    }
+
+    /** Open the floating mini calculator; asks for the "display over other apps" permission first if needed. */
+    void startFloating() {
+        if (!FloatingCalcService.canDraw(this)) {
+            new AlertDialog.Builder(this).setTitle(tr("الحاسبة العائمة تحتاج إذن"))
+                    .setMessage(tr("لعرض حاسبة صغيرة فوق التطبيقات الأخرى، اسمح لهذا التطبيق بالعرض فوق التطبيقات الأخرى. ستفتح الإعدادات الآن."))
+                    .setPositiveButton(tr("فتح الإعدادات"), (d, w) -> {
+                        pendingFloat = true;
+                        startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:" + getPackageName())));
+                    })
+                    .setNegativeButton(tr("إلغاء"), null).show();
+            return;
+        }
+        launchFloat();
+    }
+
+    void launchFloat() {
+        pendingFloat = false;
+        try {
+            startForegroundService(new android.content.Intent(this, FloatingCalcService.class));
+            moveTaskToBack(true);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, tr("خطأ"), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (pendingFloat && FloatingCalcService.canDraw(this)) launchFloat();
     }
 
     void chooseLanguage() {
@@ -1021,9 +1155,6 @@ public class MainActivity extends Activity {
             if (!rtl) chev.setScaleX(-1);
             TextView dv = tv(Strings.term(term[0], term[1], rtl), 16, 0xFF888888, EN());
             if (rtl) dv.setPadding(dp(6), 0, 0, 0); else dv.setPadding(0, 0, dp(6), 0);
-            LinearLayout dEnd = new LinearLayout(this);
-            dEnd.setGravity(Gravity.CENTER_VERTICAL);
-            pair(dEnd, dv, lp(0, -2, 1), chev, lp(dp(28), dp(28), 0));
             if (rtl) { du.addView(chev, lp(dp(28), dp(28), 0)); du.addView(dv, lp(0, -2, 1)); du.addView(tv("المدة", 18, Color.BLACK, ST()), lp(-2, -2, 0)); }
             else { du.addView(tv("المدة", 18, Color.BLACK, ST()), lp(-2, -2, 0)); du.addView(dv, lp(0, -2, 1)); du.addView(chev, lp(dp(28), dp(28), 0)); }
             du.setOnClickListener(x -> termSheet(term, () -> render[0].run()));

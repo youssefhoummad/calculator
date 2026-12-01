@@ -1,30 +1,64 @@
 #!/bin/bash
 # usage: ui_run.sh NAME LANG TABLET  (runs inside a booted emulator)
-set -e
 NAME=$1; LANG_=$2; TAB=$3
 mkdir -p shots
-adb install -r out/ci.apk
+adb install -r out/ci.apk || exit 1
+adb logcat -c
 P=com.temzit.calculator
-shot() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --es lang $LANG_ "${@:2}" >/dev/null; sleep 3
-  adb exec-out screencap -p > shots/$NAME-$1.png
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml shots/$NAME-$1.xml >/dev/null
-  W=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1)
-  python3 tools/ui_check.py shots/$NAME-$1.xml $LANG_ $W; }
-shot basic
-shot sci --es mode sci
-shot conv --es mode conv
-for c in 0 4 6 9 11 ; do shot cat-$c --es mode conv --es cat "$c" || true; done
+FAIL=0
+W() { adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1; }
+# shot LABEL EXPECT [intent extras...]
+shot() {
+  local label=$1 expect=$2; shift 2
+  adb shell am force-stop $P
+  adb shell am start -W -n $P/.MainActivity --es lang $LANG_ "$@" >/dev/null
+  sleep 3
+  adb exec-out screencap -p > shots/$NAME-$label.png
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml shots/$NAME-$label.xml >/dev/null
+  echo "== $label"; python3 tools/ui_check.py shots/$NAME-$label.xml $LANG_ $(W) $expect || FAIL=1
+}
+# first run: welcome must show (fresh install), three pages
+shot welcome-0 welcome
+shot welcome-1 welcome --ei page 1
+shot welcome-2 welcome --ei page 2
+# plain relaunch still shows welcome (it was never finished)
+# finish it, then it must not come back
+shot after-skip nowelcome --es welcome skip
+shot relaunch nowelcome
+shot sci nowelcome --es mode sci
+shot conv nowelcome --es mode conv
+for c in 0 1 2 3 4 5 6 7 8 9 10 11 12; do shot cat-$c nowelcome --es mode conv --es cat $c; done
+# floating mini calculator: grant the overlay permission through appops (the runtime settings screen cannot be driven here)
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+adb shell am force-stop $P
+adb shell am start -W -n $P/.MainActivity --es lang $LANG_ --es float 1 >/dev/null
+sleep 2
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+adb exec-out screencap -p > shots/$NAME-float.png
+adb shell dumpsys window windows | grep -c CalculatorFloat > shots/$NAME-float-window-count.txt
+cat shots/$NAME-float-window-count.txt
+if [ "$(cat shots/$NAME-float-window-count.txt)" -lt 1 ]; then echo "FLOAT WINDOW NOT PRESENT"; FAIL=1; fi
+adb shell uiautomator dump /sdcard/f.xml >/dev/null; adb pull /sdcard/f.xml shots/$NAME-float.xml >/dev/null
+grep -c 'key 7' shots/$NAME-float.xml || echo "(float keys not in uiautomator dump)"
+adb shell am startservice -n $P/.FloatingCalcService -a com.temzit.calculator.STOP_FLOAT >/dev/null 2>&1
 if [ "$TAB" = "true" ]; then
   adb shell settings put system accelerometer_rotation 0
   adb shell settings put system user_rotation 1
   sleep 2
-  shot land-basic
-  shot land-conv --es mode conv
+  shot land-basic nowelcome
+  shot land-conv nowelcome --es mode conv
+  shot land-sci nowelcome --es mode sci
+  adb shell settings put system user_rotation 0
 else
-  # phones must stay portrait even if rotation is requested
   adb shell settings put system accelerometer_rotation 0
   adb shell settings put system user_rotation 1
   sleep 2
   adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 2
-  adb shell dumpsys window | grep -q 'mCurrentRotation=ROTATION_0\|mCurrentRotation=0' && echo "phone stayed portrait" || { adb shell dumpsys window | grep -i rotation | head; exit 1; }
+  adb shell dumpsys window | grep -m3 -i 'mCurrentRotation' > shots/$NAME-rotation.txt
+  cat shots/$NAME-rotation.txt
+  grep -qE 'ROTATION_0|mCurrentRotation=0' shots/$NAME-rotation.txt && echo "phone stayed portrait" || { echo "PHONE ROTATED"; FAIL=1; }
 fi
+adb logcat -d -s AndroidRuntime:E > shots/$NAME-crashes.txt
+if grep -q 'com.temzit.calculator' shots/$NAME-crashes.txt; then echo "CRASH in logcat"; head -20 shots/$NAME-crashes.txt; FAIL=1; fi
+exit $FAIL

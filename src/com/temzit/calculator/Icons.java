@@ -9,7 +9,7 @@ final class Icons {
     static final int DOTS = 0, TRASH = 2, BACK = 3, BACKSPACE = 4, SWAP = 5;
     static final int LENGTH = 10, MASS = 11, AREA = 12, TIME = 13, FINANCE = 14, DATA = 15, DATE = 16,
             DISCOUNT = 17, VOLUME = 18, NUMSYS = 19, SPEED = 20, TEMP = 21, BMI = 22, MALE = 23, FEMALE = 24;
-    static final int UPDOWN = 6, CHEV = 7;
+    static final int UPDOWN = 6, CHEV = 7, FLOAT = 8;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -24,6 +24,10 @@ final class Icons {
             case DOTS:
                 P.setStyle(Paint.Style.FILL);
                 for (int i = 0; i < 3; i++) c.drawCircle(ox + s * .5f, oy + s * (.2f + .3f * i), s * .07f, P);
+                break;
+            case FLOAT: // window with a smaller window floating on top
+                c.drawRoundRect(r(ox, oy, s, .1f, .12f, .72f, .66f), s * .1f, s * .1f, P);
+                c.drawRoundRect(r(ox, oy, s, .4f, .44f, .9f, .88f), s * .1f, s * .1f, P);
                 break;
             case TRASH:
                 ln(c, ox, oy, s, .15f, .25f, .85f, .25f);

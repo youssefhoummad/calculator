@@ -5,13 +5,21 @@ import re, sys, xml.etree.ElementTree as ET
 xml_path, lang, width = sys.argv[1], sys.argv[2], int(sys.argv[3])
 root = ET.parse(xml_path).getroot()
 texts, bad = [], []
+pkgs = set()
 for n in root.iter('node'):
+    pkgs.add(n.get('package'))
     t = n.get('text') or ''
     m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
     if t: texts.append((t, tuple(map(int, m.groups())) if m else None))
     if m and int(m.group(3)) > width + 2: bad.append((t, n.get('bounds')))
 ar = [t for t, _ in texts if re.search('[\u0600-\u06FF]', t)]
 errs = []
+expect = sys.argv[4] if len(sys.argv) > 4 else 'any'
+if 'com.temzit.calculator' not in pkgs: errs.append('app not on screen (crash or wrong screen): %r' % sorted(p for p in pkgs if p))
+EN_WELCOME, AR_WELCOME = 'A simple, fast calculator', 'حاسبة بسيطة وسريعة'
+all_text = ' '.join(t for t, _ in texts)
+if expect == 'welcome' and not (EN_WELCOME in all_text or AR_WELCOME in all_text): errs.append('welcome screen not shown')
+if expect == 'nowelcome' and (EN_WELCOME in all_text or AR_WELCOME in all_text): errs.append('welcome shown again')
 if lang == 'en' and ar: errs.append('Arabic text in English mode: %r' % ar[:5])
 if lang == 'ar' and not ar: errs.append('no Arabic text in Arabic mode')
 if bad: errs.append('views beyond screen width: %r' % bad[:5])
