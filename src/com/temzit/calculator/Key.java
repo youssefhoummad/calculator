@@ -17,6 +17,7 @@ final class Key extends View {
     private final float dn;
     final int icon;
     private boolean dim;
+    private static android.graphics.Bitmap toggleBmp;
 
     Key(Context c, String label, int style, int icon) {
         super(c);
@@ -46,6 +47,17 @@ final class Key extends View {
             default: fg = 0xFF000000;
         }
         if (dim) fg = (fg & 0x00FFFFFF) | 0x55000000;
+        if (icon == Icons.SWAP) {
+            if (toggleBmp == null) {
+                int id = getResources().getIdentifier("ic_toggle", "drawable", getContext().getPackageName());
+                toggleBmp = android.graphics.BitmapFactory.decodeResource(getResources(), id);
+            }
+            float bh = 26 * dn, bw = bh * toggleBmp.getWidth() / toggleBmp.getHeight();
+            p.setAlpha(dim ? 0x55 : 0xFF);
+            cv.drawBitmap(toggleBmp, null, new RectF(w / 2f - bw / 2, h / 2f - bh / 2, w / 2f + bw / 2, h / 2f + bh / 2), p);
+            p.setAlpha(0xFF);
+            return;
+        }
         if (icon >= 0) {
             Icons.draw(cv, icon, w / 2f, h / 2f, 26 * dn, fg);
             return;

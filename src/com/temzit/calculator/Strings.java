@@ -41,6 +41,11 @@ final class Strings {
         p("مسح كل السجل؟", "Clear all history?");
         p("مسح", "Clear");
         p("إلغاء", "Cancel");
+        p("إضافة ملاحظة", "Add a note");
+        p("اكتب ملاحظتك", "Write your note");
+        p("ملاحظة", "Note");
+        p("حفظ", "Save");
+        p("حذف الملاحظة", "Delete note");
         p("لا يوجد سجل", "No history");
         p("اللغة", "Language");
         p("لغة النظام", "System language");

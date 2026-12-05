@@ -26,6 +26,8 @@ shot welcome-2 welcome --ei page 2
 shot after-skip nowelcome --es welcome skip
 shot relaunch nowelcome
 shot sci nowelcome --es mode sci
+shot hist nowelcome --es mode hist
+shot histnote nowelcome --es mode histnote
 shot conv nowelcome --es mode conv
 for c in 0 1 2 3 4 5 6 7 8 9 10 11 12; do shot cat-$c nowelcome --es mode conv --es cat $c; done
 # floating mini calculator: grant the overlay permission through appops (the runtime settings screen cannot be driven here)

@@ -126,6 +126,14 @@ public class MainActivity extends Activity {
             int ci = Integer.parseInt(openCat);
             if (ci < cats.length) showCategory(cats[ci].name);
         }
+        if (openHist != null) {
+            showHistory();
+            if (openHist.equals("histnote")) {
+                String h0 = sp.getString("h", "");
+                if (!h0.isEmpty()) editNote("note_" + h0.split("\n")[0].split("\t")[0]);
+            }
+            openHist = null;
+        }
     }
 
     void applyMode(android.content.Intent in) {
@@ -138,7 +146,17 @@ public class MainActivity extends Activity {
         String m = in.getStringExtra("mode");
         if ("sci".equals(m)) { tab = 0; sci = true; sp.edit().putBoolean("sci", true).apply(); }
         else if ("conv".equals(m)) tab = 1;
+        else if ("hist".equals(m) || "histnote".equals(m)) {
+            openHist = m;
+            if (sp.getString("h", "").isEmpty()) {   // sample entries so the screen can be checked on a fresh install
+                long now = System.currentTimeMillis();
+                sp.edit().putString("h", (now - 1000) + "\t12×(3+4)\t84\n" + (now - 2000) + "\t150÷6\t25\n" + (now - 3000) + "\t7+8\t15")
+                        .putString("note_" + (now - 2000), "Share of the bill").apply();
+            }
+        }
     }
+
+    String openHist;
 
     @Override protected void onNewIntent(android.content.Intent in) {
         super.onNewIntent(in);
@@ -662,7 +680,10 @@ public class MainActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(subHeader("السجل", Icons.BACK, Icons.TRASH, v -> {
             new AlertDialog.Builder(this).setMessage(tr("مسح كل السجل؟"))
-                    .setPositiveButton(tr("مسح"), (d, w) -> { sp.edit().remove("h").apply(); showHistory(); })
+                    .setPositiveButton(tr("مسح"), (d, w) -> {
+                        SharedPreferences.Editor ed = sp.edit().remove("h");
+                        for (String k : new ArrayList<>(sp.getAll().keySet())) if (k.startsWith("note_")) ed.remove(k);
+                        ed.apply(); showHistory(); })
                     .setNegativeButton(tr("إلغاء"), null).show();
         }));
         ScrollView sv = new ScrollView(this);
@@ -720,11 +741,47 @@ public class MainActivity extends Activity {
                     screen = 0;
                     showMain();
                 });
-                list.addView(it, lp(-1, -2, 0));
+                final String nkey = "note_" + f[0];
+                String note = sp.getString(nkey, "");
+                LinearLayout cellBox = new LinearLayout(this);
+                cellBox.setOrientation(LinearLayout.VERTICAL);
+                cellBox.addView(it, lp(-1, -2, 0));
+                TextView nt = tv(note.isEmpty() ? "إضافة ملاحظة" : note, 15, note.isEmpty() ? OR : 0xFF555555, ST());
+                nt.setText(note.isEmpty() ? "+ " + tr("إضافة ملاحظة") : note);
+                nt.setPadding(0, 0, 0, dp(10));
+                nt.setMinHeight(dp(32));
+                nt.setOnClickListener(v -> editNote(nkey));
+                it.setOnLongClickListener(v -> { editNote(nkey); return true; });
+                cellBox.addView(nt, lp(-1, -2, 0));
+                list.addView(cellBox, lp(-1, -2, 0));
                 count++;
             }
         }
         setScreen(col);
+    }
+
+    void editNote(String nkey) {
+        final android.widget.EditText et = new android.widget.EditText(this);
+        et.setText(sp.getString(nkey, ""));
+        et.setSelection(et.getText().length());
+        et.setHint(tr("اكتب ملاحظتك"));
+        et.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+        et.setMinLines(2);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(et);
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(tr("ملاحظة")).setView(box)
+                .setPositiveButton(tr("حفظ"), (d, w) -> {
+                    String t = et.getText().toString().trim().replace('\n', ' ');
+                    if (t.isEmpty()) sp.edit().remove(nkey).apply(); else sp.edit().putString(nkey, t).apply();
+                    showHistory();
+                })
+                .setNegativeButton(tr("إلغاء"), null);
+        if (!sp.getString(nkey, "").isEmpty())
+            b.setNeutralButton(tr("حذف الملاحظة"), (d, w) -> { sp.edit().remove(nkey).apply(); showHistory(); });
+        AlertDialog dlg = b.create();
+        dlg.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        dlg.show();
     }
 
     // ---------- converter ----------
