@@ -461,9 +461,11 @@ final class BillUI {
         sv.addView(body);
         col.addView(sv, a.lp(-1, 0, 1));
 
-        // the bill's date and currency, both changeable
-        LinearLayout meta = card();
-        TextView dateRow = a.tv(tr("التاريخ") + ": " + dateOf(b.createdAt), 14, Theme.txt(), a.ST());
+        // the bill's date and currency, both changeable: plain grey lines, no card
+        LinearLayout meta = new LinearLayout(a);
+        meta.setOrientation(LinearLayout.VERTICAL);
+        meta.setPadding(a.dp(2), 0, a.dp(2), 0);
+        TextView dateRow = label(tr("التاريخ") + ": " + dateOf(b.createdAt), 14, Theme.txt2(), a.ST());
         dateRow.setPadding(0, a.dp(2), 0, a.dp(6));
         dateRow.setOnClickListener(v -> pickDate(b, millis -> {
             db.setDate(b.id, millis);
@@ -472,7 +474,7 @@ final class BillUI {
             showBill(b.id);
         }));
         meta.addView(dateRow, a.lp(-1, -2, 0));
-        TextView curRow = a.tv(tr("العملة") + ": " + Money.name(b.currency, a.rtl) + " (" + b.currency + ")", 14, Theme.txt(), a.ST());
+        TextView curRow = label(tr("العملة") + ": " + Money.name(b.currency, a.rtl) + " (" + b.currency + ")", 14, Theme.txt2(), a.ST());
         curRow.setPadding(0, a.dp(6), 0, a.dp(2));
         curRow.setOnClickListener(v -> pickCurrency(b.currency, code -> { db.setCurrency(b.id, code); showBill(b.id); }));
         meta.addView(curRow, a.lp(-1, -2, 0));
@@ -1138,7 +1140,7 @@ final class BillUI {
                 new float[]{3f, 2f, 2f}, false, Theme.ACCENT));
         card.addView(divider());
 
-        card.addView(invoiceSection(Icons.PEOPLE, tr("المساهمات")));
+        card.addView(invoiceSection(R.drawable.ic_tb_users_group, tr("المساهمات")));
         card.addView(invoiceRow(new String[]{tr("الاسم"), tr("دفع"), tr("حصته"), tr("الرصيد")},
                 new float[]{2.4f, 2f, 2f, 2f}, true, 0));
         for (Model.Person p : people) {
