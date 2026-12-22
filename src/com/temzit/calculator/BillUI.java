@@ -20,6 +20,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -135,7 +136,15 @@ final class BillUI {
         a.screen = 3;
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(header(tr("قسم الفاتورة"), Icons.PLUS, v -> newBill()));
+        if (a.billSelect) {
+            FrameLayout bar = a.topBar("", false);
+            bar.addView(a.iconBtn(Icons.CLOSE, Theme.icon(), a.ST(), v -> { exitBillSelect(); showBills(); }));
+            TextView t = a.tv(a.billSel.size() + " " + tr("محدّد"), 19, Theme.txt(), Gravity.CENTER);
+            bar.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+            col.addView(bar);
+        } else {
+            col.addView(header(tr("قسم الفاتورة"), Icons.PLUS, v -> newBill()));
+        }
         ScrollView sv = new ScrollView(a);
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -160,17 +169,201 @@ final class BillUI {
             c.addView(sub, gap(6));
             TextView dt = a.tv(dateOf(b.createdAt) + " · " + b.currency, 13, Theme.label(), a.ST());
             c.addView(dt, gap(4));
-            c.setOnClickListener(v -> showBill(b.id));
-            c.setOnLongClickListener(v -> { confirmDeleteBill(b); return true; });
+            final boolean picked = a.billSel.contains(b.id);
+            if (picked) c.setBackground(a.rr(Theme.soft(), 20, 2, Theme.ACCENT));
+            c.setOnClickListener(v -> { if (a.billSelect) { toggleBill(b.id); } else showBill(b.id); });
+            c.setOnLongClickListener(v -> { pickBill(b.id); return true; });
+            if (a.firstCard == null) { a.firstCard = c; a.firstBill = b; }
             body.addView(c, gap(10));
         }
+        int archived = db.archivedBills().size();
+        if (archived > 0) {
+            LinearLayout row = new LinearLayout(a);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(a.dp(6), a.dp(14), a.dp(6), a.dp(10));
+            IconView ic = new IconView(a, Icons.ARCHIVE, Theme.txt2(), 18);
+            ic.setClickable(false);
+            row.addView(ic, a.lp(a.dp(20), a.dp(20), 0));
+            TextView t = a.tv(tr("المؤرشفة") + " (" + archived + ")", 14, Theme.txt2(), a.ST());
+            t.setPadding(a.dp(8), 0, 0, 0);
+            row.addView(t, a.lp(0, -2, 1));
+            row.setOnClickListener(v -> showArchived());
+            body.addView(row, a.lp(-1, -2, 0));
+        }
+        if (a.billSelect) col.addView(selectBar());
         a.setScreen(col);
+        if (a.openBillMenu && !bills.isEmpty()) {   // screen test hook: pick bills without touching the screen
+            a.openBillMenu = false;
+            a.billSelect = true;
+            a.billSel.add(bills.get(0).id);
+            if (a.openBillSel2 && bills.size() > 1) a.billSel.add(bills.get(1).id);
+            a.openBillSel2 = false;
+            showBills();
+        }
     }
 
     private long totalOf(long billId) {
         long t = 0;
         for (Model.Expense e : db.expenses(billId)) t += e.cents;
         return t;
+    }
+
+    /** Long press picks one bill; tapping further cards adds them. */
+    private void pickBill(long id) {
+        a.billSelect = true;
+        a.billSel.add(id);
+        showBills();
+    }
+
+    private void toggleBill(long id) {
+        if (!a.billSel.remove(id)) a.billSel.add(id);
+        if (a.billSel.isEmpty()) a.billSelect = false;
+        showBills();
+    }
+
+    private void exitBillSelect() {
+        a.billSelect = false;
+        a.billSel.clear();
+    }
+
+    /** One action of the selection bar: icon over its label. */
+    private LinearLayout actionBtn(int icon, String label, int color, View.OnClickListener l) {
+        LinearLayout b = new LinearLayout(a);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(0, a.dp(10), 0, a.dp(9));
+        IconView ic = new IconView(a, icon, color, 21);
+        ic.setClickable(false);
+        b.addView(ic, a.lp(a.dp(22), a.dp(22), 0));
+        TextView t = a.tv(label, 13, color, Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setPadding(0, a.dp(6), 0, 0);
+        b.addView(t, a.lp(-1, -2, 0));
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    /** The actions for the picked bills: rename only when exactly one is picked. */
+    private LinearLayout selectBar() {
+        final int n = a.billSel.size();
+        LinearLayout bar = new LinearLayout(a);
+        bar.setBackground(a.rr(Theme.card(), 22, 0, 0));
+        bar.setPadding(a.dp(4), a.dp(2), a.dp(4), a.dp(2));
+        LinearLayout ren = actionBtn(Icons.NOTE, "إعادة التسمية", Theme.txt(), v -> {
+            List<Long> ids = new ArrayList<>(a.billSel);
+            if (ids.isEmpty()) return;
+            Model.Bill b = db.bill(ids.get(0));
+            exitBillSelect();
+            if (b != null) renameBill(b);
+        });
+        LinearLayout arc = actionBtn(Icons.ARCHIVE, "أرشفة", Theme.txt(), v -> {
+            for (Long id : new ArrayList<>(a.billSel)) db.setArchived(id, true);
+            exitBillSelect();
+            toast("تمت الأرشفة");
+            showBills();
+        });
+        LinearLayout del = actionBtn(Icons.TRASH, "حذف", Theme.DANGER, v -> {
+            final List<Long> ids = new ArrayList<>(a.billSel);
+            if (ids.isEmpty()) return;
+            String msg = ids.size() == 1 ? tr("حذف الفاتورة؟") : String.format(tr("حذف %d فواتير؟"), ids.size());
+            a.confirm(msg, () -> {
+                for (Long id : ids) db.deleteBill(id);
+                exitBillSelect();
+                showBills();
+                toast("تم الحذف");
+            });
+        });
+        // the start side of the row is the right in Arabic, so the first action goes in last
+        if (a.rtl) {
+            bar.addView(del, a.lp(0, -2, 1));
+            bar.addView(arc, a.lp(0, -2, 1));
+            if (n == 1) bar.addView(ren, a.lp(0, -2, 1));
+        } else {
+            if (n == 1) bar.addView(ren, a.lp(0, -2, 1));
+            bar.addView(arc, a.lp(0, -2, 1));
+            bar.addView(del, a.lp(0, -2, 1));
+        }
+        LinearLayout wrap = new LinearLayout(a);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(a.dp(14), 0, a.dp(14), a.dp(14));
+        wrap.addView(bar, a.lp(-1, -2, 0));
+        return wrap;
+    }
+
+    private void closeMenu() { a.closeMenu(); }
+
+    /** Ask for a new name for the bill. */
+    private void renameBill(final Model.Bill b) {
+        final LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        TextView ttl = a.tv("إعادة التسمية", 19, Theme.txt(), Gravity.CENTER);
+        ttl.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(ttl, a.lp(-1, -2, 0));
+        final EditText nameF = field("اسم جديد", b.name, false);
+        c.addView(nameF, gap(16));
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout bt = new LinearLayout(a);
+        bt.addView(pill("إلغاء", false, v -> holder[0].dismiss()), a.lp(0, -2, 1));
+        TextView ok = pill("حفظ", true, v -> {
+            String n = nameF.getText().toString().trim();
+            if (n.isEmpty()) { toast("اسم جديد"); return; }
+            db.renameBill(b.id, n);
+            holder[0].dismiss();
+            showBills();
+        });
+        LinearLayout.LayoutParams okp = a.lp(0, -2, 1);
+        okp.leftMargin = a.dp(8);
+        bt.addView(ok, okp);
+        c.addView(bt, gap(18));
+        holder[0] = sheet(c, false);
+    }
+
+    /** The bills that were archived, each with a way back. */
+    void showArchived() {
+        a.screen = 7;
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout h = a.topBar(tr("المؤرشفة"), false);
+        h.addView(a.iconBtn(Icons.BACK, Theme.icon(), a.ST(), v -> showBills()));
+        TextView t = a.tv(tr("المؤرشفة"), 21, Theme.txt(), Gravity.CENTER);
+        h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        col.addView(h);
+        ScrollView sv = new ScrollView(a);
+        LinearLayout body = new LinearLayout(a);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(a.dp(17), 0, a.dp(17), a.dp(28));
+        sv.addView(body);
+        col.addView(sv, a.lp(-1, 0, 1));
+        List<Model.Bill> bills = db.archivedBills();
+        if (bills.isEmpty()) {
+            TextView e = a.tv("لا توجد فواتير مؤرشفة", 17, Theme.txt2(), Gravity.CENTER);
+            e.setPadding(0, a.dp(120), 0, 0);
+            body.addView(e, a.lp(-1, -2, 0));
+        }
+        for (final Model.Bill b : bills) {
+            LinearLayout c = card();
+            TextView nm = a.tv(b.name, 17, Theme.txt(), a.ST());
+            nm.setTypeface(Typeface.DEFAULT_BOLD);
+            c.addView(nm, a.lp(-1, -2, 0));
+            c.addView(a.tv(dateOf(b.createdAt) + " · " + Money.fmt(totalOf(b.id), b.currency, a.rtl), 13, Theme.txt2(), a.ST()), gap(6));
+            LinearLayout row = new LinearLayout(a);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView back = pill("استعادة", true, v -> {
+                db.setArchived(b.id, false);
+                toast("تمت الاستعادة");
+                showArchived();
+            });
+            row.addView(back, a.lp(-2, -2, 0));
+            IconView del = new IconView(a, Icons.TRASH, Theme.DANGER, 20);
+            del.setOnClickListener(v -> a.confirm(tr("حذف الفاتورة؟"), () -> { db.deleteBill(b.id); showArchived(); }));
+            LinearLayout.LayoutParams dp2 = a.lp(a.dp(44), a.dp(44), 0);
+            dp2.leftMargin = a.dp(8);
+            row.addView(del, dp2);
+            c.addView(row, gap(10));
+            c.setOnClickListener(v -> showBill(b.id));
+            body.addView(c, gap(10));
+        }
+        a.setScreen(col);
     }
 
     private void confirmDeleteBill(final Model.Bill b) {

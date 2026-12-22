@@ -12,6 +12,7 @@ final class Icons {
     static final int UPDOWN = 6, CHEV = 7, FLOAT = 8;
     static final int COPY = 25, NOTE = 26, CLOSE = 27, PLUS = 28, USE = 29;
     static final int PEOPLE = 30, RECEIPT = 31, BARS = 32, SHIELD = 33;
+    static final int HISTORY = 34, GLOBE = 35, GEAR = 36, ARCHIVE = 37, RESTORE = 38;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -114,6 +115,35 @@ final class Icons {
                 c.drawPath(p, P);
                 break;
             }
+            case HISTORY: // clock: the history
+                c.drawCircle(ox + s * .5f, oy + s * .5f, s * .38f, P);
+                ln(c, ox, oy, s, .5f, .5f, .5f, .26f);
+                ln(c, ox, oy, s, .5f, .5f, .68f, .6f);
+                break;
+            case GLOBE: // the language
+                c.drawCircle(ox + s * .5f, oy + s * .5f, s * .38f, P);
+                ln(c, ox, oy, s, .12f, .5f, .88f, .5f);
+                c.drawOval(r(ox, oy, s, .3f, .12f, .7f, .88f), P);
+                break;
+            case GEAR: { // settings
+                c.drawCircle(ox + s * .5f, oy + s * .5f, s * .18f, P);
+                for (int i = 0; i < 8; i++) {
+                    double a = Math.PI * i / 4.0;
+                    float c1 = (float) Math.cos(a), s1 = (float) Math.sin(a);
+                    ln(c, ox, oy, s, .5f + .3f * c1, .5f + .3f * s1, .5f + .43f * c1, .5f + .43f * s1);
+                }
+                break;
+            }
+            case ARCHIVE: // a box with its lid: archive
+                c.drawRoundRect(r(ox, oy, s, .16f, .1f, .84f, .26f), s * .05f, s * .05f, P);
+                c.drawRoundRect(r(ox, oy, s, .16f, .26f, .84f, .88f), s * .08f, s * .08f, P);
+                ln(c, ox, oy, s, .38f, .42f, .62f, .42f);
+                break;
+            case RESTORE: // an arrow turning back: restore
+                c.drawArc(r(ox, oy, s, .16f, .16f, .84f, .84f), 300, 300, false, P);
+                ln(c, ox, oy, s, .5f, .06f, .5f, .32f);
+                ln(c, ox, oy, s, .5f, .06f, .28f, .22f);
+                break;
             case SHIELD: { // privacy
                 Path p = new Path();
                 p.moveTo(ox + s * .5f, oy + s * .1f);

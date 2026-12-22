@@ -12,7 +12,7 @@ import java.util.List;
 /** The bill splitter's own SQLite database, on the phone only. */
 final class Bills extends SQLiteOpenHelper {
     private static final String NAME = "bills.db";
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
     private static Bills shared;
 
     static synchronized Bills get(Context c) {
@@ -24,7 +24,7 @@ final class Bills extends SQLiteOpenHelper {
 
     @Override public void onCreate(SQLiteDatabase d) {
         d.execSQL("CREATE TABLE bills(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,"
-                + " currency TEXT NOT NULL, created_at INTEGER NOT NULL)");
+                + " currency TEXT NOT NULL, created_at INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0)");
         d.execSQL("CREATE TABLE people(id INTEGER PRIMARY KEY AUTOINCREMENT, bill_id INTEGER NOT NULL,"
                 + " name TEXT NOT NULL, pos INTEGER NOT NULL, item TEXT NOT NULL DEFAULT '',"
                 + " paid TEXT NOT NULL DEFAULT '')");
@@ -41,17 +41,34 @@ final class Bills extends SQLiteOpenHelper {
             d.execSQL("ALTER TABLE people ADD COLUMN item TEXT NOT NULL DEFAULT ''");
             d.execSQL("ALTER TABLE people ADD COLUMN paid TEXT NOT NULL DEFAULT ''");
         }
+        if (from < 3) d.execSQL("ALTER TABLE bills ADD COLUMN archived INTEGER NOT NULL DEFAULT 0");
     }
 
     // ---------- bills ----------
     List<Model.Bill> bills() {
         List<Model.Bill> out = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT id, name, currency, created_at FROM bills ORDER BY created_at DESC", null)) {
+                "SELECT id, name, currency, created_at FROM bills WHERE archived=0 ORDER BY created_at DESC", null)) {
             while (c.moveToNext())
                 out.add(new Model.Bill(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3)));
         }
         return out;
+    }
+
+    List<Model.Bill> archivedBills() {
+        List<Model.Bill> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT id, name, currency, created_at FROM bills WHERE archived=1 ORDER BY created_at DESC", null)) {
+            while (c.moveToNext())
+                out.add(new Model.Bill(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3)));
+        }
+        return out;
+    }
+
+    void setArchived(long id, boolean on) {
+        ContentValues v = new ContentValues();
+        v.put("archived", on ? 1 : 0);
+        getWritableDatabase().update("bills", v, "id=?", new String[]{Long.toString(id)});
     }
 
     Model.Bill bill(long id) {

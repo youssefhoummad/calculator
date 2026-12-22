@@ -129,6 +129,12 @@ public class MainActivity extends Activity {
             int ci = Integer.parseInt(openCat);
             if (ci < cats.length) showCategory(cats[ci].name);
         }
+        if (openMenu) {
+            openMenu = false;
+            final View d = dotsBtn;
+            if (d != null) d.post(() -> showMenu(d));   // after the window is attached
+            return;
+        }
         if (openBills > 0) {
             int which = openBills;
             openBills = 0;
@@ -167,6 +173,10 @@ public class MainActivity extends Activity {
         else if ("billsheet".equals(m)) openBills = 4;
         else if ("settings".equals(m)) openBills = 5;
         else if ("personsheet".equals(m)) openBills = 6;
+        else if ("menu".equals(m)) openMenu = true;
+        else if ("billmenu".equals(m)) { openBills = 9; openBillMenu = true; }
+        else if ("billsel2".equals(m)) { openBills = 9; openBillMenu = true; openBillSel2 = true; }
+        else if ("archived".equals(m)) openBills = 8;
         else if ("hist".equals(m) || "histnote".equals(m)) {
             openHist = m;
             if (sp.getString("h", "").isEmpty()) {   // sample entries so the screen can be checked on a fresh install
@@ -185,12 +195,28 @@ public class MainActivity extends Activity {
     /** Test hook: 1 list, 2 detail, 3 report, 4 expense sheet, 5 settings. */
     int openBills;
 
+    /** The dots button, so the screen test hook can open the overflow menu. */
+    View dotsBtn;
+    boolean openMenu;
+
+    /** Test hooks: the first bill card, its bill, and whether to open its long-press menu. */
+    View firstCard;
+    Model.Bill firstBill;
+    boolean openBillMenu;
+    boolean openBillSel2;
+
+    /** Bills picked on the bill list: a long press picks one, further taps add more. */
+    boolean billSelect;
+    final java.util.LinkedHashSet<Long> billSel = new java.util.LinkedHashSet<>();
+
     /** Open a bill-splitter screen from an intent, with a sample bill on a fresh install so the screen can be checked. */
     void openBillsScreen(int which) {
         Bills db = Bills.get(this);
         if (db.bills().isEmpty()) seedBill(db);
         long id = db.bills().isEmpty() ? -1 : db.bills().get(0).id;
-        if (which == 1) showBills();
+        if (which == 9) { if (db.bills().size() < 2) seedBill(db); showBills(); }
+        else if (which == 8) { db.setArchived(id, true); showArchived(); }
+        else if (which == 1) showBills();
         else if (which == 2) showBill(id);
         else if (which == 3) showReport(id);
         else if (which == 4) { showBill(id); new BillUI(this).newExpense(id); }
@@ -227,7 +253,9 @@ public class MainActivity extends Activity {
         if (screen == 1 && histSelect) { histSelect = false; histSel.clear(); showHistory(); return; }
         if (screen == 6) { showMain(); return; }
         if (screen == 5) { showBill(billId); return; }
-        if (screen == 4) { showBills(); return; }
+        if (screen == 7) { showBills(); return; }
+        if (screen == 3 && billSelect) { billSelect = false; billSel.clear(); showBills(); return; }
+        if (screen == 4) { if (archivedBill(billId)) showArchived(); else showBills(); return; }
         if (screen == 3) { showMain(); return; }
         if (screen == 9) finishWelcome();
         else if (screen != 0) { screen = 0; showMain(); } else super.onBackPressed();
@@ -261,6 +289,7 @@ public class MainActivity extends Activity {
         if (screen == 6) showSettings();
         else if (screen == 5) showReport(billId);
         else if (screen == 4) showBill(billId);
+        else if (screen == 7) showArchived();
         else if (screen == 3) showBills();
         else if (screen == 1) showHistory();
         else showMain();
@@ -304,6 +333,13 @@ public class MainActivity extends Activity {
     void confirm(String message, Runnable yes) { confirm(message, tr("حذف"), yes); }
 
     void showBills() { new BillUI(this).showBills(); }
+    void showArchived() { new BillUI(this).showArchived(); }
+
+    /** True when that bill sits in the archived list, so back from it returns there. */
+    boolean archivedBill(long id) {
+        for (Model.Bill b : Bills.get(this).archivedBills()) if (b.id == id) return true;
+        return false;
+    }
 
     void showBill(long id) { new BillUI(this).showBill(id); }
 
@@ -365,7 +401,9 @@ public class MainActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         FrameLayout h = topBar("", true);
-        h.addView(iconBtn(Icons.DOTS, Theme.icon(), EN(), v -> showMenu(v)));
+        View dots = iconBtn(Icons.DOTS, Theme.icon(), EN(), v -> showMenu(v));
+        dotsBtn = dots;
+        h.addView(dots);
         h.addView(iconBtn(Icons.FLOAT, Theme.icon(), ST(), v -> startFloating()));
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
@@ -384,27 +422,48 @@ public class MainActivity extends Activity {
         setScreen(col);
     }
 
+    PopupWindow menu;
+
+    void closeMenu() {
+        if (menu != null) { menu.dismiss(); menu = null; }
+    }
+
+    void copyResult() {
+        String r = err != null ? "" : ex.toString();
+        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(ClipData.newPlainText("r", r));
+        Toast.makeText(this, tr("تم نسخ النتيجة"), Toast.LENGTH_SHORT).show();
+    }
+
+    LinearLayout.LayoutParams menuRowLp() {
+        LinearLayout.LayoutParams p = lp(-1, dp(54), 0);
+        p.topMargin = dp(3);
+        return p;
+    }
+
+    /** The overflow menu: a rounded card, one thin icon per item, and room between them. */
     void showMenu(View anchor) {
-        PopupMenu m = new PopupMenu(this, anchor);
-        m.getMenu().add(0, 4, 0, tr("قسم الفاتورة"));
-        m.getMenu().add(0, 1, 1, tr("السجل"));
-        if (tab == 0) m.getMenu().add(0, 2, 2, tr("نسخ النتيجة"));
-        m.getMenu().add(0, 3, 3, tr("اللغة"));
-        m.getMenu().add(0, 5, 4, tr("الإعدادات"));
-        m.setOnMenuItemClickListener(i -> {
-            if (i.getItemId() == 1) showHistory();
-            else if (i.getItemId() == 3) chooseLanguage();
-            else if (i.getItemId() == 4) showBills();
-            else if (i.getItemId() == 5) showSettings();
-            else {
-                String r = err != null ? "" : ex.toString();
-                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                cm.setPrimaryClip(ClipData.newPlainText("r", r));
-                Toast.makeText(this, tr("تم نسخ النتيجة"), Toast.LENGTH_SHORT).show();
-            }
-            return true;
-        });
-        m.show();
+        closeMenu();
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(8), dp(8), dp(8), dp(8));
+        card.setBackground(rr(Theme.card(), 24, 0, 0));
+        card.addView(menuRow(Icons.RECEIPT, "قسم الفاتورة", Theme.icon(),
+                v -> { closeMenu(); showBills(); }), menuRowLp());
+        card.addView(menuRow(Icons.HISTORY, "السجل", Theme.icon(),
+                v -> { closeMenu(); showHistory(); }), menuRowLp());
+        if (tab == 0) card.addView(menuRow(Icons.COPY, "نسخ النتيجة", Theme.icon(),
+                v -> { closeMenu(); copyResult(); }), menuRowLp());
+        card.addView(menuRow(Icons.GLOBE, "اللغة", Theme.icon(),
+                v -> { closeMenu(); chooseLanguage(); }), menuRowLp());
+        card.addView(menuRow(Icons.GEAR, "الإعدادات", Theme.icon(),
+                v -> { closeMenu(); showSettings(); }), menuRowLp());
+        int w = dp(232);
+        menu = new PopupWindow(card, w, -2, true);
+        menu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        menu.setOutsideTouchable(true);
+        menu.setElevation(dp(12));
+        menu.showAsDropDown(anchor, rtl ? 0 : -dp(8), dp(6));
     }
 
     boolean pendingFloat;
