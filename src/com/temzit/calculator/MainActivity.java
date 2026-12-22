@@ -369,6 +369,12 @@ public class MainActivity extends Activity {
         return new LinearLayout.LayoutParams(w, h, wt);
     }
 
+    /** The height of the navigation bar, so a footer can sit above it. */
+    int navInset() {
+        android.view.WindowInsets wi = getWindow().getDecorView().getRootWindowInsets();
+        return wi == null ? 0 : wi.getSystemWindowInsetBottom();
+    }
+
     void setScreen(View v) {
         root.removeAllViews();
         if (tablet()) {
