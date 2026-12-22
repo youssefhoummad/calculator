@@ -556,9 +556,11 @@ final class BillUI {
         for (Split.Transfer t : tot.transfers) {
             LinearLayout r = new LinearLayout(a);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.addView(a.tv(names.containsKey(t.fromId) ? names.get(t.fromId) : "", 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
-            r.addView(a.tv(tr("يدفع لـ") + " " + (names.containsKey(t.toId) ? names.get(t.toId) : ""), 14, Theme.txt2(), Gravity.CENTER), endLp());
-            r.addView(a.tv(Money.fmt(t.cents, b.currency, a.rtl), 15, Theme.ACCENT, a.EN()), endLp());
+            // one sentence that names who pays whom, then the amount: «إبراهيم يدفع ليوسف 216.67 د.م.»
+            String from = names.containsKey(t.fromId) ? names.get(t.fromId) : "";
+            String to = names.containsKey(t.toId) ? names.get(t.toId) : "";
+            TextView who = label(from + " " + tr("يدفع لـ") + " " + to, 15, Theme.txt(), a.ST());
+            startEnd(r, who, amount(Money.fmt(t.cents, b.currency, a.rtl), 15, Theme.ACCENT, Gravity.CENTER_VERTICAL), 10);
             set.addView(r, gap(8));
         }
         body.addView(set, gap(8));
