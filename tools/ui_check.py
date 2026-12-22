@@ -54,6 +54,7 @@ NEED = {
     'menu': ['\u0642\u0633\u0645 \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629', '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a'] if AR else ['Bill split', 'Settings'],
     'billmenu': ['\u0623\u0631\u0634\u0641\u0629', '\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0633\u0645\u064a\u0629', '\u062d\u0630\u0641'] if AR else ['Archive', 'Rename', 'Delete'],
     'archived': ['\u0627\u0644\u0645\u0624\u0631\u0634\u0641\u0629', '\u0627\u0633\u062a\u0639\u0627\u062f\u0629'] if AR else ['Archived', 'Restore'],
+    'billsel2': ['\u0623\u0631\u0634\u0641\u0629', '\u062d\u0630\u0641'] if AR else ['Archive', 'Delete'],
 }
 if expect == 'bill':
     zero = r'\u062d\u0635\u062a\u0647\s*0\.00' if AR else r'share\s*0\.00'
@@ -63,6 +64,10 @@ if expect == 'report':
     settled = '\u0627\u0644\u062d\u0633\u0627\u0628 \u0645\u062a\u0648\u0627\u0632\u0646' if AR else 'All settled'
     if '\u2190' not in all_text and settled not in all_text:
         errs.append('the report has no settlement rows')
+if expect == 'billsel2':
+    ren = '\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0633\u0645\u064a\u0629' if AR else 'Rename'
+    if ren in all_text:
+        errs.append('rename is still offered with more than one bill picked')
 for want in NEED.get(expect, []):
     if want not in all_text:
         errs.append('missing text on the %s screen: %s' % (expect, want))

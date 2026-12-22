@@ -173,7 +173,8 @@ public class MainActivity extends Activity {
         else if ("settings".equals(m)) openBills = 5;
         else if ("personsheet".equals(m)) openBills = 6;
         else if ("menu".equals(m)) openMenu = true;
-        else if ("billmenu".equals(m)) openBillMenu = true;
+        else if ("billmenu".equals(m)) { openBills = 9; openBillMenu = true; }
+        else if ("billsel2".equals(m)) { openBills = 9; openBillMenu = true; openBillSel2 = true; }
         else if ("archived".equals(m)) openBills = 8;
         else if ("hist".equals(m) || "histnote".equals(m)) {
             openHist = m;
@@ -201,13 +202,19 @@ public class MainActivity extends Activity {
     View firstCard;
     Model.Bill firstBill;
     boolean openBillMenu;
+    boolean openBillSel2;
+
+    /** Bills picked on the bill list: a long press picks one, further taps add more. */
+    boolean billSelect;
+    final java.util.LinkedHashSet<Long> billSel = new java.util.LinkedHashSet<>();
 
     /** Open a bill-splitter screen from an intent, with a sample bill on a fresh install so the screen can be checked. */
     void openBillsScreen(int which) {
         Bills db = Bills.get(this);
         if (db.bills().isEmpty()) seedBill(db);
         long id = db.bills().isEmpty() ? -1 : db.bills().get(0).id;
-        if (which == 8) { db.setArchived(id, true); showArchived(); }
+        if (which == 9) { if (db.bills().size() < 2) seedBill(db); showBills(); }
+        else if (which == 8) { db.setArchived(id, true); showArchived(); }
         else if (which == 1) showBills();
         else if (which == 2) showBill(id);
         else if (which == 3) showReport(id);
@@ -246,6 +253,7 @@ public class MainActivity extends Activity {
         if (screen == 6) { showMain(); return; }
         if (screen == 5) { showBill(billId); return; }
         if (screen == 7) { showBills(); return; }
+        if (screen == 3 && billSelect) { billSelect = false; billSel.clear(); showBills(); return; }
         if (screen == 4) { showBills(); return; }
         if (screen == 3) { showMain(); return; }
         if (screen == 9) finishWelcome();

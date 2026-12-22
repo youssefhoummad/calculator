@@ -67,6 +67,7 @@ final class Strings {
         p("اسم جديد", "New name");
         p("تمت الأرشفة", "Archived");
         p("تمت الاستعادة", "Restored");
+        p("حذف %d فواتير؟", "Delete %d bills?");
         p("لا توجد فواتير مؤرشفة", "No archived bills");
         p("المشاركون", "Participants");
         p("إضافة مشارك", "Add a participant");

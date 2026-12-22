@@ -59,6 +59,7 @@ shot bill-person person --es mode personsheet
 shot settings settings --es mode settings
 shot menu menu --es mode menu
 shot bill-menu billmenu --es mode billmenu
+shot bill-sel2 billsel2 --es mode billsel2
 shot archived archived --es mode archived
 shot conv nowelcome --es mode conv
 for c in 0 1 2 3 4 5 6 7 8 9 10 11 12; do shot cat-$c nowelcome --es mode conv --es cat $c; done

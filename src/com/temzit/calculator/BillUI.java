@@ -136,7 +136,15 @@ final class BillUI {
         a.screen = 3;
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(header(tr("قسم الفاتورة"), Icons.PLUS, v -> newBill()));
+        if (a.billSelect) {
+            FrameLayout bar = a.topBar("", false);
+            bar.addView(a.iconBtn(Icons.CLOSE, Theme.icon(), a.ST(), v -> { exitBillSelect(); showBills(); }));
+            TextView t = a.tv(a.billSel.size() + " " + tr("محدّد"), 19, Theme.txt(), Gravity.CENTER);
+            bar.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+            col.addView(bar);
+        } else {
+            col.addView(header(tr("قسم الفاتورة"), Icons.PLUS, v -> newBill()));
+        }
         ScrollView sv = new ScrollView(a);
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -161,8 +169,10 @@ final class BillUI {
             c.addView(sub, gap(6));
             TextView dt = a.tv(dateOf(b.createdAt) + " · " + b.currency, 13, Theme.label(), a.ST());
             c.addView(dt, gap(4));
-            c.setOnClickListener(v -> showBill(b.id));
-            c.setOnLongClickListener(v -> { billMenu(c, b); return true; });
+            final boolean picked = a.billSel.contains(b.id);
+            if (picked) c.setBackground(a.rr(Theme.soft(), 20, 2, Theme.ACCENT));
+            c.setOnClickListener(v -> { if (a.billSelect) { toggleBill(b.id); } else showBill(b.id); });
+            c.setOnLongClickListener(v -> { pickBill(b.id); return true; });
             if (a.firstCard == null) { a.firstCard = c; a.firstBill = b; }
             body.addView(c, gap(10));
         }
@@ -180,7 +190,16 @@ final class BillUI {
             row.setOnClickListener(v -> showArchived());
             body.addView(row, a.lp(-1, -2, 0));
         }
+        if (a.billSelect) col.addView(selectBar());
         a.setScreen(col);
+        if (a.openBillMenu && !bills.isEmpty()) {   // screen test hook: pick bills without touching the screen
+            a.openBillMenu = false;
+            a.billSelect = true;
+            a.billSel.add(bills.get(0).id);
+            if (a.openBillSel2 && bills.size() > 1) a.billSel.add(bills.get(1).id);
+            a.openBillSel2 = false;
+            showBills();
+        }
     }
 
     private long totalOf(long billId) {
@@ -189,27 +208,86 @@ final class BillUI {
         return t;
     }
 
-    /** Long press on one bill: archive it, rename it, or delete it. One bill at a time, no multi-select. */
-    private void billMenu(View anchor, final Model.Bill b) {
-        closeMenu();
-        LinearLayout card = new LinearLayout(a);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(a.dp(8), a.dp(8), a.dp(8), a.dp(8));
-        card.setBackground(a.rr(Theme.card(), 22, 0, 0));
-        card.addView(a.menuRow(Icons.ARCHIVE, "أرشفة", Theme.icon(), v -> {
-            closeMenu();
-            db.setArchived(b.id, true);
+    /** Long press picks one bill; tapping further cards adds them. */
+    private void pickBill(long id) {
+        a.billSelect = true;
+        a.billSel.add(id);
+        showBills();
+    }
+
+    private void toggleBill(long id) {
+        if (!a.billSel.remove(id)) a.billSel.add(id);
+        if (a.billSel.isEmpty()) a.billSelect = false;
+        showBills();
+    }
+
+    private void exitBillSelect() {
+        a.billSelect = false;
+        a.billSel.clear();
+    }
+
+    /** One action of the selection bar: icon over its label. */
+    private LinearLayout actionBtn(int icon, String label, int color, View.OnClickListener l) {
+        LinearLayout b = new LinearLayout(a);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(0, a.dp(10), 0, a.dp(9));
+        IconView ic = new IconView(a, icon, color, 21);
+        ic.setClickable(false);
+        b.addView(ic, a.lp(a.dp(22), a.dp(22), 0));
+        TextView t = a.tv(label, 13, color, Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setPadding(0, a.dp(6), 0, 0);
+        b.addView(t, a.lp(-1, -2, 0));
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    /** The actions for the picked bills: rename only when exactly one is picked. */
+    private LinearLayout selectBar() {
+        final int n = a.billSel.size();
+        LinearLayout bar = new LinearLayout(a);
+        bar.setBackground(a.rr(Theme.card(), 22, 0, 0));
+        bar.setPadding(a.dp(4), a.dp(2), a.dp(4), a.dp(2));
+        LinearLayout ren = actionBtn(Icons.NOTE, "إعادة التسمية", Theme.txt(), v -> {
+            List<Long> ids = new ArrayList<>(a.billSel);
+            if (ids.isEmpty()) return;
+            Model.Bill b = db.bill(ids.get(0));
+            exitBillSelect();
+            if (b != null) renameBill(b);
+        });
+        LinearLayout arc = actionBtn(Icons.ARCHIVE, "أرشفة", Theme.txt(), v -> {
+            for (Long id : new ArrayList<>(a.billSel)) db.setArchived(id, true);
+            exitBillSelect();
             toast("تمت الأرشفة");
             showBills();
-        }), a.menuRowLp());
-        card.addView(a.menuRow(Icons.NOTE, "إعادة التسمية", Theme.icon(), v -> { closeMenu(); renameBill(b); }), a.menuRowLp());
-        card.addView(a.menuRow(Icons.TRASH, "حذف", Theme.DANGER, v -> { closeMenu(); confirmDeleteBill(b); }), a.menuRowLp());
-        int w = a.dp(216);
-        a.menu = new PopupWindow(card, w, -2, true);
-        a.menu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
-        a.menu.setOutsideTouchable(true);
-        a.menu.setElevation(a.dp(10));
-        a.menu.showAsDropDown(anchor, a.rtl ? 0 : 0, a.dp(4));
+        });
+        LinearLayout del = actionBtn(Icons.TRASH, "حذف", Theme.DANGER, v -> {
+            final List<Long> ids = new ArrayList<>(a.billSel);
+            if (ids.isEmpty()) return;
+            String msg = ids.size() == 1 ? tr("حذف الفاتورة؟") : String.format(tr("حذف %d فواتير؟"), ids.size());
+            a.confirm(msg, () -> {
+                for (Long id : ids) db.deleteBill(id);
+                exitBillSelect();
+                showBills();
+                toast("تم الحذف");
+            });
+        });
+        // the start side of the row is the right in Arabic, so the first action goes in last
+        if (a.rtl) {
+            bar.addView(del, a.lp(0, -2, 1));
+            bar.addView(arc, a.lp(0, -2, 1));
+            if (n == 1) bar.addView(ren, a.lp(0, -2, 1));
+        } else {
+            if (n == 1) bar.addView(ren, a.lp(0, -2, 1));
+            bar.addView(arc, a.lp(0, -2, 1));
+            bar.addView(del, a.lp(0, -2, 1));
+        }
+        LinearLayout wrap = new LinearLayout(a);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(a.dp(14), 0, a.dp(14), a.dp(14));
+        wrap.addView(bar, a.lp(-1, -2, 0));
+        return wrap;
     }
 
     private void closeMenu() { a.closeMenu(); }
