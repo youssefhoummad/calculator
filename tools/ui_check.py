@@ -63,7 +63,8 @@ if expect == 'bill':
         errs.append('a share is zero on the bill screen (the shares were not stored)')
 if expect == 'report':
     settled = '\u0627\u0644\u062d\u0633\u0627\u0628 \u0645\u062a\u0648\u0627\u0632\u0646' if AR else 'All settled'
-    if '\u2190' not in all_text and settled not in all_text:
+    pays = '\u064a\u062f\u0641\u0639 \u0644\u0640' if AR else 'pays'
+    if pays not in all_text and settled not in all_text:
         errs.append('the report has no settlement rows')
 if expect == 'billsel2':
     ren = '\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0633\u0645\u064a\u0629' if AR else 'Rename'
