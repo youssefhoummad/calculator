@@ -27,6 +27,10 @@ jobs:
         run: |
           set -e
           read VC VN < VERSION
+          # the tag must name the version the build produces, or a release gets the wrong name
+          if [ "v$VN" != "${GITHUB_REF_NAME}" ]; then
+            echo "VERSION says $VN but the tag is ${GITHUB_REF_NAME}"; exit 1
+          fi
           BT=$ANDROID_HOME/build-tools/34.0.0; AJ=$ANDROID_HOME/platforms/android-34/android.jar
           rm -rf out; mkdir -p out/classes out/dex
           $BT/aapt2 compile --dir res -o out/res.zip
