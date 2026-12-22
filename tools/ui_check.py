@@ -51,6 +51,7 @@ NEED = {
     'report': ['\u0627\u0644\u062a\u0642\u0631\u064a\u0631'] if AR else ['Report'],
     'settings': ['\u0627\u0644\u0645\u0638\u0647\u0631'] if AR else ['Appearance'],
     'person': ['\u0627\u0644\u0633\u0644\u0639\u0629', '\u0627\u0644\u062f\u0641\u0639'] if AR else ['Item', 'Payment'],
+    'menu': ['\u0642\u0633\u0645 \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629', '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a'] if AR else ['Bill split', 'Settings'],
 }
 if expect == 'bill':
     zero = r'\u062d\u0635\u062a\u0647\s*0\.00' if AR else r'share\s*0\.00'

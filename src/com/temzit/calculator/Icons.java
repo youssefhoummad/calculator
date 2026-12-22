@@ -12,6 +12,7 @@ final class Icons {
     static final int UPDOWN = 6, CHEV = 7, FLOAT = 8;
     static final int COPY = 25, NOTE = 26, CLOSE = 27, PLUS = 28, USE = 29;
     static final int PEOPLE = 30, RECEIPT = 31, BARS = 32, SHIELD = 33;
+    static final int HISTORY = 34, GLOBE = 35, GEAR = 36;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -112,6 +113,25 @@ final class Icons {
                 p.lineTo(ox + s * .86f, oy + s * .88f);
                 p.lineTo(ox + s * .86f, oy + s * .64f);
                 c.drawPath(p, P);
+                break;
+            }
+            case HISTORY: // clock: the history
+                c.drawCircle(ox + s * .5f, oy + s * .5f, s * .38f, P);
+                ln(c, ox, oy, s, .5f, .5f, .5f, .26f);
+                ln(c, ox, oy, s, .5f, .5f, .68f, .6f);
+                break;
+            case GLOBE: // the language
+                c.drawCircle(ox + s * .5f, oy + s * .5f, s * .38f, P);
+                ln(c, ox, oy, s, .12f, .5f, .88f, .5f);
+                c.drawOval(r(ox, oy, s, .3f, .12f, .7f, .88f), P);
+                break;
+            case GEAR: { // settings
+                c.drawCircle(ox + s * .5f, oy + s * .5f, s * .18f, P);
+                for (int i = 0; i < 8; i++) {
+                    double a = Math.PI * i / 4.0;
+                    float c1 = (float) Math.cos(a), s1 = (float) Math.sin(a);
+                    ln(c, ox, oy, s, .5f + .3f * c1, .5f + .3f * s1, .5f + .43f * c1, .5f + .43f * s1);
+                }
                 break;
             }
             case SHIELD: { // privacy

@@ -129,6 +129,11 @@ public class MainActivity extends Activity {
             int ci = Integer.parseInt(openCat);
             if (ci < cats.length) showCategory(cats[ci].name);
         }
+        if (openMenu) {
+            openMenu = false;
+            if (dotsBtn != null) showMenu(dotsBtn);
+            return;
+        }
         if (openBills > 0) {
             int which = openBills;
             openBills = 0;
@@ -167,6 +172,7 @@ public class MainActivity extends Activity {
         else if ("billsheet".equals(m)) openBills = 4;
         else if ("settings".equals(m)) openBills = 5;
         else if ("personsheet".equals(m)) openBills = 6;
+        else if ("menu".equals(m)) openMenu = true;
         else if ("hist".equals(m) || "histnote".equals(m)) {
             openHist = m;
             if (sp.getString("h", "").isEmpty()) {   // sample entries so the screen can be checked on a fresh install
@@ -184,6 +190,10 @@ public class MainActivity extends Activity {
 
     /** Test hook: 1 list, 2 detail, 3 report, 4 expense sheet, 5 settings. */
     int openBills;
+
+    /** The dots button, so the screen test hook can open the overflow menu. */
+    View dotsBtn;
+    boolean openMenu;
 
     /** Open a bill-splitter screen from an intent, with a sample bill on a fresh install so the screen can be checked. */
     void openBillsScreen(int which) {
@@ -365,7 +375,9 @@ public class MainActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         FrameLayout h = topBar("", true);
-        h.addView(iconBtn(Icons.DOTS, Theme.icon(), EN(), v -> showMenu(v)));
+        View dots = iconBtn(Icons.DOTS, Theme.icon(), EN(), v -> showMenu(v));
+        dotsBtn = dots;
+        h.addView(dots);
         h.addView(iconBtn(Icons.FLOAT, Theme.icon(), ST(), v -> startFloating()));
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
@@ -384,27 +396,48 @@ public class MainActivity extends Activity {
         setScreen(col);
     }
 
+    PopupWindow menu;
+
+    void closeMenu() {
+        if (menu != null) { menu.dismiss(); menu = null; }
+    }
+
+    void copyResult() {
+        String r = err != null ? "" : ex.toString();
+        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(ClipData.newPlainText("r", r));
+        Toast.makeText(this, tr("تم نسخ النتيجة"), Toast.LENGTH_SHORT).show();
+    }
+
+    LinearLayout.LayoutParams menuRowLp() {
+        LinearLayout.LayoutParams p = lp(-1, dp(54), 0);
+        p.topMargin = dp(3);
+        return p;
+    }
+
+    /** The overflow menu: a rounded card, one thin icon per item, and room between them. */
     void showMenu(View anchor) {
-        PopupMenu m = new PopupMenu(this, anchor);
-        m.getMenu().add(0, 4, 0, tr("قسم الفاتورة"));
-        m.getMenu().add(0, 1, 1, tr("السجل"));
-        if (tab == 0) m.getMenu().add(0, 2, 2, tr("نسخ النتيجة"));
-        m.getMenu().add(0, 3, 3, tr("اللغة"));
-        m.getMenu().add(0, 5, 4, tr("الإعدادات"));
-        m.setOnMenuItemClickListener(i -> {
-            if (i.getItemId() == 1) showHistory();
-            else if (i.getItemId() == 3) chooseLanguage();
-            else if (i.getItemId() == 4) showBills();
-            else if (i.getItemId() == 5) showSettings();
-            else {
-                String r = err != null ? "" : ex.toString();
-                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                cm.setPrimaryClip(ClipData.newPlainText("r", r));
-                Toast.makeText(this, tr("تم نسخ النتيجة"), Toast.LENGTH_SHORT).show();
-            }
-            return true;
-        });
-        m.show();
+        closeMenu();
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(8), dp(8), dp(8), dp(8));
+        card.setBackground(rr(Theme.card(), 24, 0, 0));
+        card.addView(menuRow(Icons.RECEIPT, "قسم الفاتورة", Theme.icon(),
+                v -> { closeMenu(); showBills(); }), menuRowLp());
+        card.addView(menuRow(Icons.HISTORY, "السجل", Theme.icon(),
+                v -> { closeMenu(); showHistory(); }), menuRowLp());
+        if (tab == 0) card.addView(menuRow(Icons.COPY, "نسخ النتيجة", Theme.icon(),
+                v -> { closeMenu(); copyResult(); }), menuRowLp());
+        card.addView(menuRow(Icons.GLOBE, "اللغة", Theme.icon(),
+                v -> { closeMenu(); chooseLanguage(); }), menuRowLp());
+        card.addView(menuRow(Icons.GEAR, "الإعدادات", Theme.icon(),
+                v -> { closeMenu(); showSettings(); }), menuRowLp());
+        int w = dp(232);
+        menu = new PopupWindow(card, w, -2, true);
+        menu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        menu.setOutsideTouchable(true);
+        menu.setElevation(dp(12));
+        menu.showAsDropDown(anchor, rtl ? 0 : -dp(8), dp(6));
     }
 
     boolean pendingFloat;
