@@ -44,5 +44,22 @@ if expect == 'histselect' and LBL['sel'] not in all_text:
     errs.append('selection bar not shown')
 if expect == 'histselect2' and ('2 ' + LBL['sel']) not in all_text:
     errs.append('second entry not added to the selection')
+AR = lang == 'ar'
+NEED = {
+    'bills': ['\u0631\u062d\u0644\u0629'] if AR else ['Trip'],
+    'bill': ['\u0627\u0644\u062a\u0633\u0648\u064a\u0629'] if AR else ['Settlement'],
+    'report': ['\u0627\u0644\u062a\u0642\u0631\u064a\u0631'] if AR else ['Report'],
+    'settings': ['\u0627\u0644\u0645\u0638\u0647\u0631'] if AR else ['Appearance'],
+}
+if expect == 'bill':
+    zero = r'\u062d\u0635\u062a\u0647\s*0\.00' if AR else r'share\s*0\.00'
+    if re.search(zero, all_text):
+        errs.append('a share is zero on the bill screen (the shares were not stored)')
+    pay = '\u064a\u062f\u0641\u0639 \u0644\u0640' if AR else 'pays'
+    if pay not in all_text:
+        errs.append('no settlement payment on the bill screen')
+for want in NEED.get(expect, []):
+    if want not in all_text:
+        errs.append('missing text on the %s screen: %s' % (expect, want))
 print('texts=%d' % len(texts), 'ERRORS: ' + '; '.join(errs) if errs else 'OK')
 sys.exit(1 if errs else 0)

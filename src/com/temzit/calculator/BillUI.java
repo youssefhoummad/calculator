@@ -1,0 +1,767 @@
+package com.temzit.calculator;
+
+import android.app.Dialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Typeface;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/** The bill-split tool: bills, participants, expenses, settlement, report and settings. */
+final class BillUI {
+    private final MainActivity a;
+    private final Bills db;
+
+    BillUI(MainActivity a) {
+        this.a = a;
+        this.db = Bills.get(a);
+    }
+
+    private String tr(String s) { return a.tr(s); }
+
+    private void toast(String s) { Toast.makeText(a, tr(s), Toast.LENGTH_SHORT).show(); }
+
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(a.rr(Theme.card(), 20, 0, 0));
+        c.setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(14));
+        return c;
+    }
+
+    private TextView pill(String label, boolean on, View.OnClickListener l) {
+        TextView t = a.tv(label, 15, on ? 0xFFFFFFFF : Theme.txt(), Gravity.CENTER);
+        t.setBackground(a.rr(on ? Theme.ACCENT : Theme.chip(), 20, 0, 0));
+        t.setPadding(a.dp(14), a.dp(9), a.dp(14), a.dp(9));
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    private TextView pillSmall(String label, boolean on, View.OnClickListener l) {
+        TextView t = a.tv(label, 13.5f, on ? 0xFFFFFFFF : Theme.txt(), Gravity.CENTER);
+        t.setBackground(a.rr(on ? Theme.ACCENT : Theme.chip(), 18, 0, 0));
+        t.setPadding(a.dp(6), a.dp(9), a.dp(6), a.dp(9));
+        t.setSingleLine(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    private FrameLayout header(String title, int endIcon, View.OnClickListener endClick) {
+        FrameLayout h = a.topBar(title, false);
+        h.addView(a.iconBtn(Icons.BACK, Theme.icon(), a.ST(), v -> showBills()));
+        TextView t = a.tv(title, 21, Theme.txt(), Gravity.CENTER);
+        h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        if (endIcon >= 0) h.addView(a.iconBtn(endIcon, Theme.icon(), a.EN(), endClick));
+        return h;
+    }
+
+    private View sectionLabel(String label, String action, View.OnClickListener actionClick) {
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView t = a.tv(label, 17, Theme.txt(), a.ST());
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        row.addView(t, a.lp(0, -2, 1));
+        if (action != null) {
+            TextView b = a.tv(action, 14, Theme.ACCENT, a.EN());
+            b.setPadding(a.dp(8), a.dp(6), a.dp(8), a.dp(6));
+            b.setOnClickListener(actionClick);
+            row.addView(b);
+        }
+        return row;
+    }
+
+    /** Layout params for the amount at the end of a row, with a gap from the name. */
+    private LinearLayout.LayoutParams endLp() {
+        LinearLayout.LayoutParams p = a.lp(-2, -2, 0);
+        p.leftMargin = a.dp(10);
+        return p;
+    }
+
+    /** A signed amount that keeps its sign and digits in order inside Arabic text. */
+    static String signed(long cents, String cur, boolean arabic) {
+        String s = (cents > 0 ? "+" : "") + Money.fmt(cents, cur, arabic);
+        return "\u2066" + s + "\u2069";
+    }
+
+    private LinearLayout.LayoutParams gap(int top) {
+        LinearLayout.LayoutParams p = a.lp(-1, -2, 0);
+        p.topMargin = a.dp(top);
+        return p;
+    }
+
+    static String dateOf(long millis) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(millis);
+        return String.format(Locale.US, "%04d/%02d/%02d", c.get(java.util.Calendar.YEAR),
+                c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH));
+    }
+
+    // ---------- bills list ----------
+    void showBills() {
+        a.screen = 3;
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(header(tr("قسم الفاتورة"), Icons.PLUS, v -> newBill()));
+        ScrollView sv = new ScrollView(a);
+        LinearLayout body = new LinearLayout(a);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(a.dp(17), 0, a.dp(17), a.dp(28));
+        sv.addView(body);
+        col.addView(sv, a.lp(-1, 0, 1));
+        List<Model.Bill> bills = db.bills();
+        if (bills.isEmpty()) {
+            TextView e = a.tv("لا توجد فواتير", 18, Theme.txt2(), Gravity.CENTER);
+            e.setPadding(0, a.dp(120), 0, 0);
+            body.addView(e, a.lp(-1, -2, 0));
+            TextView go = pill("فاتورة جديدة", true, v -> newBill());
+            body.addView(go, gap(24));
+        }
+        for (final Model.Bill b : bills) {
+            LinearLayout c = card();
+            TextView nm = a.tv(b.name, 18, Theme.txt(), a.ST());
+            nm.setTypeface(Typeface.DEFAULT_BOLD);
+            c.addView(nm, a.lp(-1, -2, 0));
+            int n = db.people(b.id).size();
+            TextView sub = a.tv(n + " " + tr("مشارك") + " · " + Money.fmt(totalOf(b.id), b.currency, a.rtl), 14, Theme.txt2(), a.ST());
+            c.addView(sub, gap(6));
+            TextView dt = a.tv(dateOf(b.createdAt) + " · " + b.currency, 13, Theme.label(), a.ST());
+            c.addView(dt, gap(4));
+            c.setOnClickListener(v -> showBill(b.id));
+            c.setOnLongClickListener(v -> { confirmDeleteBill(b); return true; });
+            body.addView(c, gap(10));
+        }
+        a.setScreen(col);
+    }
+
+    private long totalOf(long billId) {
+        long t = 0;
+        for (Model.Expense e : db.expenses(billId)) t += e.cents;
+        return t;
+    }
+
+    private void confirmDeleteBill(final Model.Bill b) {
+        a.confirm(tr("حذف الفاتورة؟"), () -> { db.deleteBill(b.id); showBills(); });
+    }
+
+    // ---------- one bill ----------
+    void showBill(final long id) {
+        a.billId = id;
+        a.screen = 4;
+        final Model.Bill b = db.bill(id);
+        if (b == null) { showBills(); return; }
+        final List<Model.Person> people = db.people(id);
+        final List<Model.Expense> exps = db.expenses(id);
+        final Split.Totals tot = Split.totals(people, exps);
+        final Map<Long, String> names = new LinkedHashMap<>();
+        for (Model.Person p : people) names.put(p.id, p.name);
+
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(header(b.name, Icons.PLUS, v -> editExpense(id, -1)));
+        ScrollView sv = new ScrollView(a);
+        LinearLayout body = new LinearLayout(a);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(a.dp(17), 0, a.dp(17), a.dp(28));
+        sv.addView(body);
+        col.addView(sv, a.lp(-1, 0, 1));
+
+        // participants
+        body.addView(sectionLabel(tr("المشاركون"), tr("إضافة مشارك"), v -> addPerson(id)), gap(4));
+        if (people.isEmpty()) {
+            body.addView(a.tv("لا يوجد مشاركون", 15, Theme.txt2(), a.ST()), gap(8));
+        }
+        for (final Model.Person p : people) {
+            LinearLayout c = card();
+            c.setOrientation(LinearLayout.HORIZONTAL);
+            c.setGravity(Gravity.CENTER_VERTICAL);
+            TextView nm = a.tv(p.name, 16, Theme.txt(), a.ST());
+            c.addView(nm, a.lp(0, -2, 1));
+            long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
+            c.addView(a.tv(Money.fmt(paid, b.currency, a.rtl), 14, Theme.txt2(), a.EN()), endLp());
+            c.setOnLongClickListener(v -> { confirmDeletePerson(p); return true; });
+            body.addView(c, gap(8));
+        }
+
+        // expenses
+        body.addView(sectionLabel(tr("المصاريف"), tr("إضافة مصروف"), v -> editExpense(id, -1)), gap(18));
+        if (exps.isEmpty()) body.addView(a.tv("لا توجد مصاريف", 15, Theme.txt2(), a.ST()), gap(8));
+        for (final Model.Expense e : exps) {
+            LinearLayout c = card();
+            LinearLayout top = new LinearLayout(a);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            TextView nm = a.tv(e.title, 16, Theme.txt(), a.ST());
+            top.addView(nm, a.lp(0, -2, 1));
+            top.addView(a.tv(Money.fmt(e.cents, b.currency, a.rtl), 16, Theme.txt(), a.EN()), endLp());
+            c.addView(top, a.lp(-1, -2, 0));
+            String payer = names.containsKey(e.payerId) ? names.get(e.payerId) : "";
+            c.addView(a.tv(tr("دفعها") + " " + payer + " · " + splitText(e, people), 13, Theme.txt2(), a.ST()), gap(6));
+            c.setOnClickListener(v -> editExpense(id, e.id));
+            c.setOnLongClickListener(v -> { confirmDeleteExpense(e); return true; });
+            body.addView(c, gap(8));
+        }
+
+        // summary
+        body.addView(sectionLabel(tr("الملخص"), null, null), gap(18));
+        LinearLayout sum = card();
+        LinearLayout tRow = new LinearLayout(a);
+        tRow.setGravity(Gravity.CENTER_VERTICAL);
+        tRow.addView(a.tv(tr("المجموع"), 16, Theme.txt(), a.ST()), a.lp(0, -2, 1));
+        tRow.addView(a.tv(Money.fmt(tot.total, b.currency, a.rtl), 18, Theme.ACCENT, a.EN()), endLp());
+        sum.addView(tRow, a.lp(-1, -2, 0));
+        for (Model.Person p : people) {
+            long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
+            long owed = tot.owed.containsKey(p.id) ? tot.owed.get(p.id) : 0;
+            long bal = tot.balance.containsKey(p.id) ? tot.balance.get(p.id) : 0;
+            LinearLayout r = new LinearLayout(a);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.addView(a.tv(p.name, 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
+            r.addView(a.tv(tr("دفع") + " " + Money.fmt(paid, b.currency, a.rtl) + " · " + tr("حصته") + " "
+                    + Money.fmt(owed, b.currency, a.rtl), 13, Theme.txt2(), a.EN()));
+            sum.addView(r, gap(10));
+            LinearLayout r2 = new LinearLayout(a);
+            r2.setGravity(Gravity.CENTER_VERTICAL);
+            r2.addView(a.tv(tr("الرصيد"), 13, Theme.label(), a.ST()), a.lp(0, -2, 1));
+            r2.addView(a.tv(signed(bal, b.currency, a.rtl), 15,
+                    bal >= 0 ? Theme.ACCENT : Theme.DANGER, a.EN()), endLp());
+            sum.addView(r2, gap(2));
+        }
+        TextView cur = a.tv(tr("العملة") + ": " + Money.name(b.currency, a.rtl) + " (" + b.currency + ")", 13, Theme.label(), a.ST());
+        cur.setPadding(0, a.dp(12), 0, 0);
+        cur.setOnClickListener(v -> pickCurrency(b.currency, code -> { db.setCurrency(b.id, code); showBill(b.id); }));
+        sum.addView(cur);
+        body.addView(sum, gap(8));
+
+        // settlement
+        body.addView(sectionLabel(tr("التسوية"), null, null), gap(18));
+        LinearLayout set = card();
+        if (tot.transfers.isEmpty()) set.addView(a.tv("الحساب متوازن", 15, Theme.txt2(), a.ST()));
+        for (Split.Transfer t : tot.transfers) {
+            LinearLayout r = new LinearLayout(a);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.addView(a.tv(names.containsKey(t.fromId) ? names.get(t.fromId) : "", 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
+            r.addView(a.tv(tr("يدفع لـ") + " " + (names.containsKey(t.toId) ? names.get(t.toId) : ""), 14, Theme.txt2(), Gravity.CENTER), endLp());
+            r.addView(a.tv(Money.fmt(t.cents, b.currency, a.rtl), 15, Theme.ACCENT, a.EN()), endLp());
+            set.addView(r, gap(8));
+        }
+        body.addView(set, gap(8));
+
+        // actions
+        final String report = reportFor(b, people, exps, tot);
+        LinearLayout acts = new LinearLayout(a);
+        TextView rep = pill(tr("التقرير"), false, v -> showReport(b.id));
+        TextView share = pill(tr("مشاركة"), false, v -> share(report));
+        TextView copy = pill(tr("نسخ التقرير"), false, v -> { copy(report); toast("تم نسخ التقرير"); });
+        LinearLayout.LayoutParams p1 = a.lp(0, -2, 1), p2 = a.lp(0, -2, 1), p3 = a.lp(0, -2, 1);
+        p1.leftMargin = a.dp(4); p2.leftMargin = a.dp(4); p3.leftMargin = a.dp(4);
+        acts.addView(rep, p1);
+        acts.addView(share, p2);
+        acts.addView(copy, p3);
+        body.addView(acts, gap(22));
+        a.setScreen(col);
+    }
+
+    private String splitText(Model.Expense e, List<Model.Person> people) {
+        if (Split.MANUAL.equals(e.mode)) return tr("حصص محددة");
+        int n = 0;
+        StringBuilder ex = new StringBuilder();
+        for (Model.Person p : people) {
+            if (Split.EXCLUDE.equals(e.mode) && e.excluded.contains(p.id)) {
+                if (ex.length() > 0) ex.append("\u060C ");
+                ex.append(p.name);
+            } else n++;
+        }
+        String s = tr("بالتساوي بين") + " " + n;
+        if (ex.length() > 0) s += " " + tr("بعد استثناء") + " " + ex;
+        return s;
+    }
+
+    private void confirmDeletePerson(final Model.Person p) {
+        if (!db.canDeletePerson(p.id)) { toast("لا يمكن حذف مشارك له مصاريف"); return; }
+        a.confirm(tr("حذف المشارك؟"), () -> { db.deletePerson(p.id); showBill(p.billId); });
+    }
+
+    private void confirmDeleteExpense(final Model.Expense e) {
+        a.confirm(tr("حذف المصروف؟"), () -> { db.deleteExpense(e.id); showBill(e.billId); });
+    }
+
+    private String reportFor(Model.Bill b, List<Model.Person> people, List<Model.Expense> exps, Split.Totals tot) {
+        Map<Long, String> names = new LinkedHashMap<>();
+        for (Model.Person p : people) names.put(p.id, p.name);
+        List<String[]> er = new ArrayList<>();
+        for (Model.Expense e : exps)
+            er.add(new String[]{e.title, Money.fmt(e.cents, b.currency, a.rtl),
+                    names.containsKey(e.payerId) ? names.get(e.payerId) : "", splitText(e, people)});
+        List<String[]> pr = new ArrayList<>();
+        for (Model.Person p : people) {
+            long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
+            long owed = tot.owed.containsKey(p.id) ? tot.owed.get(p.id) : 0;
+            long bal = tot.balance.containsKey(p.id) ? tot.balance.get(p.id) : 0;
+            pr.add(new String[]{p.name, Money.fmt(paid, b.currency, a.rtl), Money.fmt(owed, b.currency, a.rtl),
+                    signed(bal, b.currency, a.rtl)});
+        }
+        List<String[]> tr2 = new ArrayList<>();
+        for (Split.Transfer t : tot.transfers)
+            tr2.add(new String[]{names.containsKey(t.fromId) ? names.get(t.fromId) : "",
+                    names.containsKey(t.toId) ? names.get(t.toId) : "", Money.fmt(t.cents, b.currency, a.rtl)});
+        return Report.build(b.name, b.currency, tot.total, exps.size(), er, pr, tr2, a.rtl);
+    }
+
+    // ---------- dialogs ----------
+    interface Pick { void on(String code); }
+
+    private EditText field(String hint, String value, boolean numeric) {
+        EditText f = new EditText(a);
+        f.setHint(tr(hint));
+        f.setText(value);
+        f.setSingleLine(true);
+        f.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        f.setTextColor(Theme.txt());
+        f.setHintTextColor(Theme.hint());
+        f.setBackground(a.rr(Theme.field(), 14, 0, 0));
+        f.setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12));
+        f.setInputType(numeric ? (InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL) : InputType.TYPE_CLASS_TEXT);
+        f.setTextDirection(numeric ? View.TEXT_DIRECTION_LTR : View.TEXT_DIRECTION_LOCALE);
+        return f;
+    }
+
+    private TextView label(String text) {
+        TextView t = a.tv(text, 14, Theme.label(), a.ST());
+        return t;
+    }
+
+    /** A short centred card with the given content and a button row. */
+    private Dialog sheet(View content, boolean tall) {
+        Dialog dlg = new Dialog(a);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        ScrollView sc = new ScrollView(a);
+        sc.setBackground(a.rr(Theme.card(), 28, 0, 0));
+        LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(a.dp(20), a.dp(18), a.dp(20), a.dp(16));
+        if (content != null) c.addView(content, a.lp(-1, -2, 0));
+        sc.addView(c);
+        FrameLayout wrap = new FrameLayout(a);
+        wrap.setPadding(a.dp(16), a.dp(24), a.dp(16), a.dp(24));
+        wrap.addView(sc, new FrameLayout.LayoutParams(-1, -2));
+        dlg.setContentView(wrap);
+        Window w = dlg.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        w.setLayout(-1, tall ? -1 : -2);
+        w.setGravity(Gravity.CENTER);
+        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        dlg.show();
+        return dlg;
+    }
+
+    private void newBill() {
+        final String[] cur = {a.sp.getString("cur", Money.DEFAULT)};
+        final LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        TextView ttl = a.tv("فاتورة جديدة", 19, Theme.txt(), Gravity.CENTER);
+        ttl.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(ttl, a.lp(-1, -2, 0));
+        final EditText nameF = field("اسم الفاتورة", tr("فاتورة") + " " + dateOf(System.currentTimeMillis()), false);
+        c.addView(nameF, gap(16));
+        final TextView curRow = a.tv("", 15, Theme.txt(), a.ST());
+        curRow.setBackground(a.rr(Theme.field(), 14, 0, 0));
+        curRow.setPadding(a.dp(14), a.dp(13), a.dp(14), a.dp(13));
+        c.addView(curRow, gap(10));
+        final Dialog[] holder = new Dialog[1];
+        final Runnable paint = () -> curRow.setText(tr("العملة") + ": " + Money.name(cur[0], a.rtl) + " (" + cur[0] + ")");
+        paint.run();
+        curRow.setOnClickListener(v -> pickCurrency(cur[0], code -> { cur[0] = code; paint.run(); }));
+        LinearLayout bt = new LinearLayout(a);
+        bt.addView(pill("إلغاء", false, v -> holder[0].dismiss()), a.lp(0, -2, 1));
+        TextView ok = pill("إنشاء", true, v -> {
+            String n = nameF.getText().toString().trim();
+            if (n.isEmpty()) n = tr("فاتورة") + " " + dateOf(System.currentTimeMillis());
+            long id = db.addBill(n, cur[0]);
+            holder[0].dismiss();
+            showBill(id);
+        });
+        LinearLayout.LayoutParams okp = a.lp(0, -2, 1);
+        okp.leftMargin = a.dp(8);
+        bt.addView(ok, okp);
+        c.addView(bt, gap(18));
+        holder[0] = sheet(c, false);
+    }
+
+    private void addPerson(final long billId) {
+        final LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        TextView ttl = a.tv("إضافة مشارك", 19, Theme.txt(), Gravity.CENTER);
+        ttl.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(ttl, a.lp(-1, -2, 0));
+        final EditText nameF = field("اسم المشارك", "", false);
+        c.addView(nameF, gap(16));
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout bt = new LinearLayout(a);
+        bt.addView(pill("إلغاء", false, v -> holder[0].dismiss()), a.lp(0, -2, 1));
+        TextView ok = pill("إضافة", true, v -> {
+            String n = nameF.getText().toString().trim();
+            if (n.isEmpty()) { toast("اسم المشارك"); return; }
+            db.addPerson(billId, n);
+            holder[0].dismiss();
+            showBill(billId);
+        });
+        LinearLayout.LayoutParams okp = a.lp(0, -2, 1);
+        okp.leftMargin = a.dp(8);
+        bt.addView(ok, okp);
+        c.addView(bt, gap(18));
+        holder[0] = sheet(c, false);
+    }
+
+    private void pickCurrency(String current, final Pick done) {
+        final Dialog dlg = new Dialog(a);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        ScrollView sc = new ScrollView(a);
+        sc.setBackground(a.rr(Theme.card(), 28, 0, 0));
+        LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(a.dp(16), a.dp(16), a.dp(16), a.dp(16));
+        TextView ttl = a.tv("العملة", 18, Theme.txt(), Gravity.CENTER);
+        ttl.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(ttl, a.lp(-1, -2, 0));
+        for (final String[] row : Money.LIST) {
+            LinearLayout r = new LinearLayout(a);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(a.dp(8), a.dp(12), a.dp(8), a.dp(12));
+            TextView n = a.tv(row[2], 16, current.equals(row[0]) ? Theme.ACCENT : Theme.txt(), a.ST());
+            r.addView(n, a.lp(0, -2, 1));
+            r.addView(a.tv(row[0] + " " + row[1], 14, Theme.txt2(), a.EN()));
+            r.setOnClickListener(v -> { dlg.dismiss(); done.on(row[0]); });
+            c.addView(r, a.lp(-1, -2, 0));
+        }
+        sc.addView(c);
+        FrameLayout wrap = new FrameLayout(a);
+        wrap.setPadding(a.dp(16), a.dp(24), a.dp(16), a.dp(24));
+        wrap.addView(sc, new FrameLayout.LayoutParams(-1, -2));
+        dlg.setContentView(wrap);
+        Window w = dlg.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        w.setLayout(-1, -1);
+        w.setGravity(Gravity.CENTER);
+        dlg.show();
+    }
+
+
+    /** Open the expense sheet for a new expense (used by the screen test hook too). */
+    void newExpense(long billId) { editExpense(billId, -1); }
+
+    // ---------- expense editor ----------
+    private long left(EditText amountF, Map<Long, EditText> fields) {
+        long cents = Money.parse(amountF.getText().toString());
+        if (cents < 0) cents = 0;
+        long used = 0;
+        for (EditText f : fields.values()) {
+            long v = Money.parse(f.getText().toString());
+            if (v > 0) used += v;
+        }
+        return cents - used;
+    }
+
+    private void editExpense(final long billId, final long expId) {
+        final Model.Bill b = db.bill(billId);
+        final List<Model.Person> people = db.people(billId);
+        if (b == null) return;
+        if (people.isEmpty()) { toast("أضف مشاركاً أولاً"); return; }
+        final Model.Expense old = expId > 0 ? db.expense(expId) : null;
+        final boolean editing = old != null;
+        final Model.Expense work = editing ? old
+                : new Model.Expense(0, billId, "", 0, people.get(0).id, Split.EQUAL, 0);
+        final String cur = b.currency;
+
+        final LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        TextView ttl = a.tv(editing ? "تعديل المصروف" : "إضافة مصروف", 19, Theme.txt(), Gravity.CENTER);
+        ttl.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(ttl, a.lp(-1, -2, 0));
+        final EditText titleF = field("العنوان", work.title, false);
+        c.addView(titleF, gap(16));
+        final EditText amountF = field("المبلغ", work.cents > 0 ? Money.plain(work.cents) : "", true);
+        c.addView(amountF, gap(10));
+
+        c.addView(label(tr("من دفع؟")), gap(16));
+        final long[] payer = {work.payerId};
+        final LinearLayout payerRow = new LinearLayout(a);
+        HorizontalScrollView ph = new HorizontalScrollView(a);
+        ph.setHorizontalScrollBarEnabled(false);
+        ph.addView(payerRow);
+        c.addView(ph, gap(8));
+        final Runnable[] paintPayer = new Runnable[1];
+        paintPayer[0] = () -> {
+            payerRow.removeAllViews();
+            for (final Model.Person p : people) {
+                TextView chip = pill(p.name, payer[0] == p.id, v -> { payer[0] = p.id; paintPayer[0].run(); });
+                LinearLayout.LayoutParams lp = a.lp(-2, -2, 0);
+                lp.leftMargin = a.dp(4);
+                lp.rightMargin = a.dp(4);
+                payerRow.addView(chip, lp);
+            }
+        };
+        paintPayer[0].run();
+
+        c.addView(label(tr("طريقة التقسيم")), gap(16));
+        final String[] mode = {work.mode == null ? Split.EQUAL : work.mode};
+        final LinearLayout modeRow = new LinearLayout(a);
+        c.addView(modeRow, gap(8));
+        final Map<Long, EditText> manualFields = new LinkedHashMap<>();
+        final Set<Long> excluded = new LinkedHashSet<>(work.excluded);
+        final LinearLayout dyn = new LinearLayout(a);
+        dyn.setOrientation(LinearLayout.VERTICAL);
+        c.addView(dyn, gap(10));
+        final TextView leftTxt = a.tv("", 14, Theme.txt2(), a.ST());
+        c.addView(leftTxt, gap(8));
+
+        final Runnable[] paintMode = new Runnable[1];
+        paintMode[0] = () -> {
+            modeRow.removeAllViews();
+            String[][] opts = {{Split.EQUAL, "بالتساوي"}, {Split.MANUAL, "حصص يدوية"}, {Split.EXCLUDE, "استثناء"}};
+            for (String[] o : opts) {
+                TextView chip = pillSmall(o[1], mode[0].equals(o[0]), v -> { mode[0] = o[0]; paintMode[0].run(); });
+                LinearLayout.LayoutParams lp = a.lp(0, -2, 1);
+                lp.leftMargin = a.dp(4);
+                lp.rightMargin = a.dp(4);
+                modeRow.addView(chip, lp);
+            }
+            dyn.removeAllViews();
+            manualFields.clear();
+            leftTxt.setVisibility(View.GONE);
+            if (Split.MANUAL.equals(mode[0])) {
+                for (final Model.Person p : people) {
+                    LinearLayout r = new LinearLayout(a);
+                    r.setGravity(Gravity.CENTER_VERTICAL);
+                    r.addView(a.tv(p.name, 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
+                    EditText f = field("0.00", work.shares.containsKey(p.id) ? Money.plain(work.shares.get(p.id)) : "", true);
+                    manualFields.put(p.id, f);
+                    r.addView(f, a.lp(a.dp(120), a.dp(46), 0));
+                    dyn.addView(r, gap(6));
+                    f.addTextChangedListener(new TextWatcher() {
+                        public void beforeTextChanged(CharSequence s, int st, int en, int c2) { }
+                        public void onTextChanged(CharSequence s, int st, int be, int c2) { }
+                        public void afterTextChanged(Editable s) {
+                            leftTxt.setText(tr("الباقي") + ": " + Money.fmt(left(amountF, manualFields), cur, a.rtl));
+                        }
+                    });
+                }
+                leftTxt.setVisibility(View.VISIBLE);
+                leftTxt.setText(tr("الباقي") + ": " + Money.fmt(left(amountF, manualFields), cur, a.rtl));
+                amountF.addTextChangedListener(new TextWatcher() {
+                    public void beforeTextChanged(CharSequence s, int st, int en, int c2) { }
+                    public void onTextChanged(CharSequence s, int st, int be, int c2) { }
+                    public void afterTextChanged(Editable s) {
+                        if (leftTxt.getVisibility() == View.VISIBLE)
+                            leftTxt.setText(tr("الباقي") + ": " + Money.fmt(left(amountF, manualFields), cur, a.rtl));
+                    }
+                });
+            } else if (Split.EXCLUDE.equals(mode[0])) {
+                for (final Model.Person p : people) {
+                    LinearLayout r = new LinearLayout(a);
+                    r.setGravity(Gravity.CENTER_VERTICAL);
+                    r.setPadding(0, a.dp(8), 0, a.dp(8));
+                    r.addView(a.tv(p.name, 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
+                    boolean off = excluded.contains(p.id);
+                    r.addView(pill(off ? "مستثنى" : "مشمول", !off, v -> { }));
+                    r.setOnClickListener(v -> {
+                        if (!excluded.remove(p.id)) excluded.add(p.id);
+                        paintMode[0].run();
+                    });
+                    dyn.addView(r, a.lp(-1, -2, 0));
+                }
+            }
+        };
+        paintMode[0].run();
+
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout bt = new LinearLayout(a);
+        bt.addView(pill("إلغاء", false, v -> holder[0].dismiss()), a.lp(0, -2, 1));
+        TextView ok = pill("حفظ", true, v -> {
+            String t = titleF.getText().toString().trim();
+            long cents = Money.parse(amountF.getText().toString());
+            if (t.isEmpty()) { toast("أدخل عنوان المصروف"); return; }
+            if (cents <= 0) { toast("أدخل مبلغاً صحيحاً"); return; }
+            work.title = t;
+            work.cents = cents;
+            work.payerId = payer[0];
+            work.mode = mode[0];
+            work.shares.clear();
+            work.excluded.clear();
+            List<Long> ids = new ArrayList<>();
+            for (Model.Person p : people) ids.add(p.id);
+            Map<Long, Long> entered = new LinkedHashMap<>();
+            if (Split.MANUAL.equals(mode[0])) {
+                long sum = 0;
+                for (Map.Entry<Long, EditText> f : manualFields.entrySet()) {
+                    long amt = Money.parse(f.getValue().getText().toString());
+                    if (amt < 0) amt = 0;
+                    entered.put(f.getKey(), amt);
+                    sum += amt;
+                }
+                if (sum != cents) { toast("المبلغ لا يطابق الحصص"); return; }
+            } else if (Split.EXCLUDE.equals(mode[0])) {
+                work.excluded.addAll(excluded);
+            }
+            // the shares are fixed when the expense is stored, so a later participant does not rewrite it
+            if (Split.MANUAL.equals(mode[0])) work.shares.putAll(entered);
+            db.saveExpense(work);
+            holder[0].dismiss();
+            showBill(billId);
+        });
+        LinearLayout.LayoutParams okp = a.lp(0, -2, 1);
+        okp.leftMargin = a.dp(8);
+        bt.addView(ok, okp);
+        c.addView(bt, gap(20));
+        if (editing) {
+            TextView del = a.tv("حذف المصروف", 15, Theme.DANGER, Gravity.CENTER);
+            del.setPadding(0, a.dp(14), 0, a.dp(4));
+            del.setOnClickListener(v -> {
+                holder[0].dismiss();
+                a.confirm(tr("حذف المصروف؟"), () -> { db.deleteExpense(expId); showBill(billId); });
+            });
+            c.addView(del, a.lp(-1, -2, 0));
+        }
+        holder[0] = sheet(c, true);
+    }
+
+    // ---------- report ----------
+    void showReport(final long billId) {
+        a.screen = 5;
+        final Model.Bill b = db.bill(billId);
+        if (b == null) { showBills(); return; }
+        final List<Model.Person> people = db.people(billId);
+        final List<Model.Expense> exps = db.expenses(billId);
+        final String text = reportFor(b, people, exps, Split.totals(people, exps));
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout h = a.topBar(tr("التقرير"), false);
+        h.addView(a.iconBtn(Icons.BACK, Theme.icon(), a.ST(), v -> showBill(billId)));
+        TextView t = a.tv(tr("التقرير"), 21, Theme.txt(), Gravity.CENTER);
+        h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        col.addView(h);
+        ScrollView sv = new ScrollView(a);
+        LinearLayout body = new LinearLayout(a);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(a.dp(17), 0, a.dp(17), a.dp(24));
+        sv.addView(body);
+        col.addView(sv, a.lp(-1, 0, 1));
+        LinearLayout c = card();
+        TextView tv2 = a.tv(text, 14, Theme.txt(), a.ST());
+        tv2.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        tv2.setLineSpacing(0, 1.35f);
+        c.addView(tv2, a.lp(-1, -2, 0));
+        body.addView(c, a.lp(-1, -2, 0));
+        LinearLayout acts = new LinearLayout(a);
+        acts.addView(pill(tr("مشاركة"), true, v -> share(text)), a.lp(0, -2, 1));
+        TextView cp = pill(tr("نسخ التقرير"), false, v -> { copy(text); toast("تم نسخ التقرير"); });
+        LinearLayout.LayoutParams p2 = a.lp(0, -2, 1);
+        p2.leftMargin = a.dp(8);
+        acts.addView(cp, p2);
+        body.addView(acts, gap(16));
+        a.setScreen(col);
+    }
+
+    private void share(String text) {
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TEXT, text);
+        a.startActivity(Intent.createChooser(i, tr("مشاركة")));
+    }
+
+    private void copy(String text) {
+        ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(ClipData.newPlainText("report", text));
+    }
+
+    // ---------- settings ----------
+    void showSettings() {
+        a.screen = 6;
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout h = a.topBar(tr("الإعدادات"), false);
+        h.addView(a.iconBtn(Icons.BACK, Theme.icon(), a.ST(), v -> a.showMain()));
+        TextView t = a.tv(tr("الإعدادات"), 21, Theme.txt(), Gravity.CENTER);
+        h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        col.addView(h);
+        ScrollView sv = new ScrollView(a);
+        LinearLayout body = new LinearLayout(a);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(a.dp(17), 0, a.dp(17), a.dp(28));
+        sv.addView(body);
+        col.addView(sv, a.lp(-1, 0, 1));
+
+        final String theme = a.sp.getString("theme", "auto");
+        body.addView(sectionLabel(tr("المظهر"), null, null), gap(4));
+        LinearLayout th = card();
+        LinearLayout row = new LinearLayout(a);
+        String[][] opts = {{"light", "فاتح"}, {"dark", "داكن"}, {"auto", "تلقائي"}};
+        for (String[] o : opts) {
+            TextView chip = pill(o[1], theme.equals(o[0]), v -> a.applyThemePref(o[0]));
+            LinearLayout.LayoutParams lp = a.lp(0, -2, 1);
+            lp.leftMargin = a.dp(4);
+            lp.rightMargin = a.dp(4);
+            row.addView(chip, lp);
+        }
+        th.addView(row, a.lp(-1, -2, 0));
+        body.addView(th, gap(8));
+
+        body.addView(sectionLabel(tr("العملة الافتراضية"), null, null), gap(18));
+        LinearLayout curCard = card();
+        final String cur = a.sp.getString("cur", Money.DEFAULT);
+        TextView curRow = a.tv(Money.name(cur, a.rtl) + " (" + cur + ")", 15, Theme.txt(), a.ST());
+        curRow.setOnClickListener(v -> pickCurrency(cur, code -> {
+            a.sp.edit().putString("cur", code).apply();
+            showSettings();
+        }));
+        curCard.addView(curRow, a.lp(-1, -2, 0));
+        body.addView(curCard, gap(8));
+
+        body.addView(sectionLabel(tr("إدارة البيانات"), null, null), gap(18));
+        LinearLayout data = card();
+        TextView delBills = a.tv("حذف كل الفواتير", 15, Theme.DANGER, a.ST());
+        delBills.setPadding(0, a.dp(6), 0, a.dp(10));
+        delBills.setOnClickListener(v -> a.confirm(tr("حذف كل الفواتير؟"), () -> { db.deleteAll(); toast("تم الحذف"); showSettings(); }));
+        data.addView(delBills, a.lp(-1, -2, 0));
+        TextView delHist = a.tv("حذف السجل", 15, Theme.DANGER, a.ST());
+        delHist.setPadding(0, a.dp(6), 0, a.dp(6));
+        delHist.setOnClickListener(v -> a.confirm(tr("مسح كل السجل؟"), () -> {
+            android.content.SharedPreferences.Editor ed = a.sp.edit().remove("h");
+            for (String k : new ArrayList<>(a.sp.getAll().keySet())) if (k.startsWith("note_")) ed.remove(k);
+            ed.apply();
+            toast("تم الحذف");
+        }));
+        data.addView(delHist, a.lp(-1, -2, 0));
+        body.addView(data, gap(8));
+
+        body.addView(sectionLabel(tr("الخصوصية"), null, null), gap(18));
+        LinearLayout priv = card();
+        TextView pv = a.tv("كل شيء يُحفظ في قاعدة بيانات على جهازك فقط. التطبيق لا يستعمل الإنترنت ولا يرسل أي بيانات، ولا يقرأ حسابك ولا جهات اتصالك.", 14, Theme.txt2(), a.ST());
+        pv.setLineSpacing(0, 1.3f);
+        priv.addView(pv, a.lp(-1, -2, 0));
+        body.addView(priv, gap(8));
+        a.setScreen(col);
+    }
+
+}
