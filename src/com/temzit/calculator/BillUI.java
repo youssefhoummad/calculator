@@ -82,6 +82,13 @@ final class BillUI {
     }
 
     /** A section title with its icon, and a «+» at the end side when the section can be added to. */
+    /** Space between a section icon and its title: on the title side, whichever way the row runs. */
+    private LinearLayout.LayoutParams iconLp(int size) {
+        LinearLayout.LayoutParams p = a.lp(size, size, 0);
+        if (a.rtl) p.leftMargin = a.dp(10); else p.rightMargin = a.dp(10);
+        return p;
+    }
+
     /** One of the supplied Tabler outline icons, tinted with the app's icon colour. */
     private android.widget.ImageView tbIcon(int res, int color, float sizeDp) {
         android.widget.ImageView v = new android.widget.ImageView(a);
@@ -107,13 +114,28 @@ final class BillUI {
             plus.setOnClickListener(addClick);
             if (a.rtl) row.addView(plus, a.lp(a.dp(44), a.dp(44), 0));
             row.addView(t, a.lp(0, -2, 1));
-            row.addView(ic, a.lp(a.dp(22), a.dp(22), 0));
+            row.addView(ic, iconLp(a.dp(22)));
             if (!a.rtl) row.addView(plus, a.lp(a.dp(44), a.dp(44), 0));
         } else {
             row.addView(t, a.lp(0, -2, 1));
-            row.addView(ic, a.lp(a.dp(22), a.dp(22), 0));
+            row.addView(ic, iconLp(a.dp(22)));
         }
         return row;
+    }
+
+    /** A start-side view and an end-side view in one row: in Arabic the start side is the right, so it goes in last. */
+    private void startEnd(LinearLayout row, View start, View end, int gapDp) {
+        LinearLayout.LayoutParams sp = a.lp(0, -2, 1);
+        LinearLayout.LayoutParams ep = a.lp(-2, -2, 0);
+        if (a.rtl) {
+            ep.rightMargin = a.dp(gapDp);
+            row.addView(end, ep);
+            row.addView(start, sp);
+        } else {
+            ep.leftMargin = a.dp(gapDp);
+            row.addView(start, sp);
+            row.addView(end, ep);
+        }
     }
 
     /** Layout params for the amount at the end of a row, with a gap from the name. */
@@ -123,10 +145,46 @@ final class BillUI {
         return p;
     }
 
-    /** A signed amount that keeps its sign and digits in order inside Arabic text. */
+    /** A signed amount, as its own view, so the sign and the digits keep their order. */
     static String signed(long cents, String cur, boolean arabic) {
-        String s = (cents > 0 ? "+" : "") + Money.fmt(cents, cur, arabic);
-        return "\u2066" + s + "\u2069";
+        return (cents > 0 ? "+" : "") + Money.fmt(cents, cur, arabic);
+    }
+
+    /** An amount in its own view, laid out left to right: the number then its currency, never reordered. */
+    private TextView amount(String text, float size, int color, int gravity) {
+        TextView t = a.tv(text, size, color, gravity);
+        t.setTextDirection(View.TEXT_DIRECTION_LTR);
+        return t;
+    }
+
+    /** A label in the bill page: the paragraph direction is stated, not left to the numbers in it. */
+    private TextView label(String text, float size, int color, int gravity) {
+        TextView t = a.tv(text, size, color, gravity);
+        t.setTextDirection(a.rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+        return t;
+    }
+
+    /** «دفع 300.00 د.م · حصته 185.00 د.م» as separate views: no run can reorder another. */
+    private LinearLayout paidShare(long paid, long owed, String currency) {
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        View paidLabel = label(tr("دفع"), 13, Theme.txt2(), Gravity.CENTER_VERTICAL);
+        View paidAmount = amount(Money.fmt(paid, currency, a.rtl), 13, Theme.txt2(), Gravity.CENTER_VERTICAL);
+        View dot = label("·", 13, Theme.txt2(), Gravity.CENTER_VERTICAL);
+        View owedLabel = label(tr("حصته"), 13, Theme.txt2(), Gravity.CENTER_VERTICAL);
+        View owedAmount = amount(Money.fmt(owed, currency, a.rtl), 13, Theme.txt2(), Gravity.CENTER_VERTICAL);
+        // the row lays out left to right, so in Arabic the first part goes in last
+        View[] parts = a.rtl
+                ? new View[]{owedAmount, owedLabel, dot, paidAmount, paidLabel}
+                : new View[]{paidLabel, paidAmount, dot, owedLabel, owedAmount};
+        for (int i = 0; i < parts.length; i++) {
+            row.addView(parts[i], a.lp(-2, -2, 0));
+            if (i < parts.length - 1) {
+                LinearLayout.LayoutParams sp = a.lp(a.dp(4), -2, 0);
+                row.addView(new View(a), sp);
+            }
+        }
+        return row;
     }
 
     private LinearLayout.LayoutParams gap(int top) {
@@ -429,9 +487,9 @@ final class BillUI {
             LinearLayout c = card();
             LinearLayout top = new LinearLayout(a);
             top.setGravity(Gravity.CENTER_VERTICAL);
-            top.addView(a.tv(p.name, 16, Theme.txt(), a.ST()), a.lp(0, -2, 1));
             long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
-            top.addView(a.tv(Money.fmt(paid, b.currency, a.rtl), 14, Theme.txt2(), a.EN()), endLp());
+            startEnd(top, a.tv(p.name, 16, Theme.txt(), a.ST()),
+                    amount(Money.fmt(paid, b.currency, a.rtl), 14, Theme.txt2(), Gravity.CENTER_VERTICAL), 10);
             c.addView(top, a.lp(-1, -2, 0));
             if (!p.item.isEmpty() || !p.paid.isEmpty()) {
                 StringBuilder extra = new StringBuilder();
@@ -454,9 +512,8 @@ final class BillUI {
             LinearLayout c = card();
             LinearLayout top = new LinearLayout(a);
             top.setGravity(Gravity.CENTER_VERTICAL);
-            TextView nm = a.tv(e.title, 16, Theme.txt(), a.ST());
-            top.addView(nm, a.lp(0, -2, 1));
-            top.addView(a.tv(Money.fmt(e.cents, b.currency, a.rtl), 16, Theme.txt(), a.EN()), endLp());
+            startEnd(top, a.tv(e.title, 16, Theme.txt(), a.ST()),
+                    amount(Money.fmt(e.cents, b.currency, a.rtl), 16, Theme.txt(), Gravity.CENTER_VERTICAL), 10);
             c.addView(top, a.lp(-1, -2, 0));
             String payer = names.containsKey(e.payerId) ? names.get(e.payerId) : "";
             c.addView(a.tv(tr("دفعها") + " " + payer + " · " + splitText(e, people), 13, Theme.txt2(), a.ST()), gap(6));
@@ -470,8 +527,8 @@ final class BillUI {
         LinearLayout sum = card();
         LinearLayout tRow = new LinearLayout(a);
         tRow.setGravity(Gravity.CENTER_VERTICAL);
-        tRow.addView(a.tv(tr("المجموع"), 16, Theme.txt(), a.ST()), a.lp(0, -2, 1));
-        tRow.addView(a.tv(Money.fmt(tot.total, b.currency, a.rtl), 18, Theme.ACCENT, a.EN()), endLp());
+        startEnd(tRow, label(tr("المجموع"), 16, Theme.txt(), a.ST()),
+                amount(Money.fmt(tot.total, b.currency, a.rtl), 18, Theme.ACCENT, Gravity.CENTER_VERTICAL), 10);
         sum.addView(tRow, a.lp(-1, -2, 0));
         for (Model.Person p : people) {
             long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
@@ -479,15 +536,13 @@ final class BillUI {
             long bal = tot.balance.containsKey(p.id) ? tot.balance.get(p.id) : 0;
             LinearLayout r = new LinearLayout(a);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.addView(a.tv(p.name, 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
-            r.addView(a.tv(tr("دفع") + " " + Money.fmt(paid, b.currency, a.rtl) + " · " + tr("حصته") + " "
-                    + Money.fmt(owed, b.currency, a.rtl), 13, Theme.txt2(), a.EN()));
+            startEnd(r, a.tv(p.name, 15, Theme.txt(), a.ST()), paidShare(paid, owed, b.currency), 10);
             sum.addView(r, gap(10));
             LinearLayout r2 = new LinearLayout(a);
             r2.setGravity(Gravity.CENTER_VERTICAL);
-            r2.addView(a.tv(tr("الرصيد"), 13, Theme.label(), a.ST()), a.lp(0, -2, 1));
-            r2.addView(a.tv(signed(bal, b.currency, a.rtl), 15,
-                    bal >= 0 ? Theme.ACCENT : Theme.DANGER, a.EN()), endLp());
+            startEnd(r2, label(tr("الرصيد"), 13, Theme.label(), a.ST()),
+                    amount(signed(bal, b.currency, a.rtl), 15,
+                            bal >= 0 ? Theme.ACCENT : Theme.DANGER, Gravity.CENTER_VERTICAL), 10);
             sum.addView(r2, gap(2));
         }
         body.addView(sum, gap(8));
@@ -1013,13 +1068,12 @@ final class BillUI {
         LinearLayout row = new LinearLayout(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, a.dp(10), 0, a.dp(4));
-        IconView ic = new IconView(a, icon, Theme.ACCENT, 16);
-        ic.setClickable(false);
+        View ic = tbIcon(icon, Theme.ACCENT, 16);
         TextView t = a.tv(label, 14, Theme.txt(), a.ST());
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setPadding(a.dp(7), 0, 0, 0);
         row.addView(t, a.lp(0, -2, 1));
-        row.addView(ic, a.lp(a.dp(18), a.dp(18), 0));
+        row.addView(ic, iconLp(a.dp(18)));
         return row;
     }
 
@@ -1059,7 +1113,7 @@ final class BillUI {
         Map<Long, String> names = new LinkedHashMap<>();
         for (Model.Person p : people) names.put(p.id, p.name);
 
-        card.addView(invoiceSection(Icons.RECEIPT, tr("المصاريف")));
+        card.addView(invoiceSection(R.drawable.ic_tb_wallet, tr("المصاريف")));
         card.addView(invoiceRow(new String[]{tr("العنوان"), tr("المبلغ"), tr("من دفع")},
                 new float[]{3f, 2f, 2f}, true, 0));
         if (exps.isEmpty()) card.addView(invoiceRow(new String[]{tr("لا توجد مصاريف"), "", ""}, new float[]{3f, 2f, 2f}, false, 0));
@@ -1098,7 +1152,7 @@ final class BillUI {
         }
         card.addView(divider());
 
-        card.addView(invoiceSection(Icons.SWAP, tr("التسوية")));
+        card.addView(invoiceSection(R.drawable.ic_tb_scale, tr("التسوية")));
         if (tot.transfers.isEmpty())
             card.addView(invoiceRow(new String[]{tr("الحساب متوازن"), "", ""}, new float[]{3f, 2f, 2f}, false, 0));
         for (Split.Transfer tr2 : tot.transfers) {
