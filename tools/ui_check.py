@@ -50,15 +50,16 @@ NEED = {
     'bill': ['\u0627\u0644\u0645\u0634\u0627\u0631\u0643\u0648\u0646', '\u0627\u0644\u062a\u0627\u0631\u064a\u062e'] if AR else ['Participants', 'Date'],
     'report': ['\u0627\u0644\u062a\u0642\u0631\u064a\u0631'] if AR else ['Report'],
     'settings': ['\u0627\u0644\u0645\u0638\u0647\u0631'] if AR else ['Appearance'],
+    'person': ['\u0627\u0644\u0633\u0644\u0639\u0629', '\u0627\u0644\u062f\u0641\u0639'] if AR else ['Item', 'Payment'],
 }
 if expect == 'bill':
     zero = r'\u062d\u0635\u062a\u0647\s*0\.00' if AR else r'share\s*0\.00'
     if re.search(zero, all_text):
         errs.append('a share is zero on the bill screen (the shares were not stored)')
 if expect == 'report':
-    pay = '\u064a\u062f\u0641\u0639 \u0644\u0640' if AR else 'pays'
-    if pay not in all_text:
-        errs.append('the report has no settlement line')
+    settled = '\u0627\u0644\u062d\u0633\u0627\u0628 \u0645\u062a\u0648\u0627\u0632\u0646' if AR else 'All settled'
+    if '\u2190' not in all_text and settled not in all_text:
+        errs.append('the report has no settlement rows')
 for want in NEED.get(expect, []):
     if want not in all_text:
         errs.append('missing text on the %s screen: %s' % (expect, want))

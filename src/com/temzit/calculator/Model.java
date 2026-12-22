@@ -22,6 +22,8 @@ final class Model {
     static final class Person {
         long id, billId;
         String name;
+        /** Optional, free text: what this person brought (السلعة) and how they paid (الدفع). */
+        String item = "", paid = "";
         int pos;
 
         Person(long id, long billId, String name, int pos) {
