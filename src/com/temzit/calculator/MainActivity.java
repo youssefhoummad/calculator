@@ -254,7 +254,7 @@ public class MainActivity extends Activity {
         if (screen == 5) { showBill(billId); return; }
         if (screen == 7) { showBills(); return; }
         if (screen == 3 && billSelect) { billSelect = false; billSel.clear(); showBills(); return; }
-        if (screen == 4) { showBills(); return; }
+        if (screen == 4) { if (archivedBill(billId)) showArchived(); else showBills(); return; }
         if (screen == 3) { showMain(); return; }
         if (screen == 9) finishWelcome();
         else if (screen != 0) { screen = 0; showMain(); } else super.onBackPressed();
@@ -333,6 +333,12 @@ public class MainActivity extends Activity {
 
     void showBills() { new BillUI(this).showBills(); }
     void showArchived() { new BillUI(this).showArchived(); }
+
+    /** True when that bill sits in the archived list, so back from it returns there. */
+    boolean archivedBill(long id) {
+        for (Model.Bill b : Bills.get(this).archivedBills()) if (b.id == id) return true;
+        return false;
+    }
 
     void showBill(long id) { new BillUI(this).showBill(id); }
 
