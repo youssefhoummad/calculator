@@ -245,7 +245,7 @@ final class BillUI {
             r2.setGravity(Gravity.CENTER_VERTICAL);
             r2.addView(a.tv(tr("الرصيد"), 13, Theme.label(), a.ST()), a.lp(0, -2, 1));
             r2.addView(a.tv(signed(bal, b.currency, a.rtl), 15,
-                    bal >= 0 ? Theme.ACCENT : Theme.DANGER, a.EN()));
+                    bal >= 0 ? Theme.ACCENT : Theme.DANGER, a.EN()), endLp());
             sum.addView(r2, gap(2));
         }
         TextView cur = a.tv(tr("العملة") + ": " + Money.name(b.currency, a.rtl) + " (" + b.currency + ")", 13, Theme.label(), a.ST());
@@ -262,7 +262,7 @@ final class BillUI {
             LinearLayout r = new LinearLayout(a);
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.addView(a.tv(names.containsKey(t.fromId) ? names.get(t.fromId) : "", 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
-            r.addView(a.tv(tr("يدفع لـ") + " " + (names.containsKey(t.toId) ? names.get(t.toId) : ""), 14, Theme.txt2(), Gravity.CENTER));
+            r.addView(a.tv(tr("يدفع لـ") + " " + (names.containsKey(t.toId) ? names.get(t.toId) : ""), 14, Theme.txt2(), Gravity.CENTER), endLp());
             r.addView(a.tv(Money.fmt(t.cents, b.currency, a.rtl), 15, Theme.ACCENT, a.EN()), endLp());
             set.addView(r, gap(8));
         }
