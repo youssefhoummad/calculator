@@ -60,6 +60,15 @@ final class BillUI {
         return t;
     }
 
+    private TextView pillSmall(String label, boolean on, View.OnClickListener l) {
+        TextView t = a.tv(label, 13.5f, on ? 0xFFFFFFFF : Theme.txt(), Gravity.CENTER);
+        t.setBackground(a.rr(on ? Theme.ACCENT : Theme.chip(), 18, 0, 0));
+        t.setPadding(a.dp(6), a.dp(9), a.dp(6), a.dp(9));
+        t.setSingleLine(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
     private FrameLayout header(String title, int endIcon, View.OnClickListener endClick) {
         FrameLayout h = a.topBar(title, false);
         h.addView(a.iconBtn(Icons.BACK, Theme.icon(), a.ST(), v -> showBills()));
@@ -532,7 +541,7 @@ final class BillUI {
             modeRow.removeAllViews();
             String[][] opts = {{Split.EQUAL, "بالتساوي"}, {Split.MANUAL, "حصص يدوية"}, {Split.EXCLUDE, "استثناء"}};
             for (String[] o : opts) {
-                TextView chip = pill(o[1], mode[0].equals(o[0]), v -> { mode[0] = o[0]; paintMode[0].run(); });
+                TextView chip = pillSmall(o[1], mode[0].equals(o[0]), v -> { mode[0] = o[0]; paintMode[0].run(); });
                 LinearLayout.LayoutParams lp = a.lp(0, -2, 1);
                 lp.leftMargin = a.dp(4);
                 lp.rightMargin = a.dp(4);
