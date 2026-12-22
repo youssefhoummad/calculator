@@ -84,6 +84,19 @@ final class BillUI {
         return row;
     }
 
+    /** Layout params for the amount at the end of a row, with a gap from the name. */
+    private LinearLayout.LayoutParams endLp() {
+        LinearLayout.LayoutParams p = a.lp(-2, -2, 0);
+        p.leftMargin = a.dp(10);
+        return p;
+    }
+
+    /** A signed amount that keeps its sign and digits in order inside Arabic text. */
+    static String signed(long cents, String cur, boolean arabic) {
+        String s = (cents > 0 ? "+" : "") + Money.fmt(cents, cur, arabic);
+        return "\u2066" + s + "\u2069";
+    }
+
     private LinearLayout.LayoutParams gap(int top) {
         LinearLayout.LayoutParams p = a.lp(-1, -2, 0);
         p.topMargin = a.dp(top);
@@ -178,7 +191,7 @@ final class BillUI {
             TextView nm = a.tv(p.name, 16, Theme.txt(), a.ST());
             c.addView(nm, a.lp(0, -2, 1));
             long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
-            c.addView(a.tv(Money.fmt(paid, b.currency, a.rtl), 14, Theme.txt2(), a.EN()));
+            c.addView(a.tv(Money.fmt(paid, b.currency, a.rtl), 14, Theme.txt2(), a.EN()), endLp());
             c.setOnLongClickListener(v -> { confirmDeletePerson(p); return true; });
             body.addView(c, gap(8));
         }
@@ -192,7 +205,7 @@ final class BillUI {
             top.setGravity(Gravity.CENTER_VERTICAL);
             TextView nm = a.tv(e.title, 16, Theme.txt(), a.ST());
             top.addView(nm, a.lp(0, -2, 1));
-            top.addView(a.tv(Money.fmt(e.cents, b.currency, a.rtl), 16, Theme.txt(), a.EN()));
+            top.addView(a.tv(Money.fmt(e.cents, b.currency, a.rtl), 16, Theme.txt(), a.EN()), endLp());
             c.addView(top, a.lp(-1, -2, 0));
             String payer = names.containsKey(e.payerId) ? names.get(e.payerId) : "";
             c.addView(a.tv(tr("دفعها") + " " + payer + " · " + splitText(e, people), 13, Theme.txt2(), a.ST()), gap(6));
@@ -207,7 +220,7 @@ final class BillUI {
         LinearLayout tRow = new LinearLayout(a);
         tRow.setGravity(Gravity.CENTER_VERTICAL);
         tRow.addView(a.tv(tr("المجموع"), 16, Theme.txt(), a.ST()), a.lp(0, -2, 1));
-        tRow.addView(a.tv(Money.fmt(tot.total, b.currency, a.rtl), 18, Theme.ACCENT, a.EN()));
+        tRow.addView(a.tv(Money.fmt(tot.total, b.currency, a.rtl), 18, Theme.ACCENT, a.EN()), endLp());
         sum.addView(tRow, a.lp(-1, -2, 0));
         for (Model.Person p : people) {
             long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
@@ -222,7 +235,7 @@ final class BillUI {
             LinearLayout r2 = new LinearLayout(a);
             r2.setGravity(Gravity.CENTER_VERTICAL);
             r2.addView(a.tv(tr("الرصيد"), 13, Theme.label(), a.ST()), a.lp(0, -2, 1));
-            r2.addView(a.tv((bal > 0 ? "+" : "") + Money.fmt(bal, b.currency, a.rtl), 15,
+            r2.addView(a.tv(signed(bal, b.currency, a.rtl), 15,
                     bal >= 0 ? Theme.ACCENT : Theme.DANGER, a.EN()));
             sum.addView(r2, gap(2));
         }
@@ -241,7 +254,7 @@ final class BillUI {
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.addView(a.tv(names.containsKey(t.fromId) ? names.get(t.fromId) : "", 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
             r.addView(a.tv(tr("يدفع لـ") + " " + (names.containsKey(t.toId) ? names.get(t.toId) : ""), 14, Theme.txt2(), Gravity.CENTER));
-            r.addView(a.tv(Money.fmt(t.cents, b.currency, a.rtl), 15, Theme.ACCENT, a.EN()));
+            r.addView(a.tv(Money.fmt(t.cents, b.currency, a.rtl), 15, Theme.ACCENT, a.EN()), endLp());
             set.addView(r, gap(8));
         }
         body.addView(set, gap(8));
@@ -298,7 +311,7 @@ final class BillUI {
             long owed = tot.owed.containsKey(p.id) ? tot.owed.get(p.id) : 0;
             long bal = tot.balance.containsKey(p.id) ? tot.balance.get(p.id) : 0;
             pr.add(new String[]{p.name, Money.fmt(paid, b.currency, a.rtl), Money.fmt(owed, b.currency, a.rtl),
-                    (bal > 0 ? "+" : "") + Money.fmt(bal, b.currency, a.rtl)});
+                    signed(bal, b.currency, a.rtl)});
         }
         List<String[]> tr2 = new ArrayList<>();
         for (Split.Transfer t : tot.transfers)
@@ -602,9 +615,8 @@ final class BillUI {
             } else if (Split.EXCLUDE.equals(mode[0])) {
                 work.excluded.addAll(excluded);
             }
-            // the shares are fixed now, so adding a participant later does not rewrite this expense
+            // the shares are fixed when the expense is stored, so a later participant does not rewrite it
             if (Split.MANUAL.equals(mode[0])) work.shares.putAll(entered);
-            Split.materialise(work, ids);
             db.saveExpense(work);
             holder[0].dismiss();
             showBill(billId);

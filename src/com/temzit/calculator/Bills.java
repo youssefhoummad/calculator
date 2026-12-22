@@ -172,6 +172,10 @@ final class Bills extends SQLiteOpenHelper {
 
     /** Insert or update an expense and its per-person rows in one transaction. */
     void saveExpense(Model.Expense e) {
+        // fix the shares here, so the screens, the seeds and any later caller store the same thing
+        java.util.List<Long> ids = new java.util.ArrayList<>();
+        for (Model.Person p : people(e.billId)) ids.add(p.id);
+        Split.materialise(e, ids);
         SQLiteDatabase d = getWritableDatabase();
         d.beginTransaction();
         try {
