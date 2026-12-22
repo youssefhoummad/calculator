@@ -461,9 +461,11 @@ final class BillUI {
         sv.addView(body);
         col.addView(sv, a.lp(-1, 0, 1));
 
-        // the bill's date and currency, both changeable
-        LinearLayout meta = card();
-        TextView dateRow = a.tv(tr("التاريخ") + ": " + dateOf(b.createdAt), 14, Theme.txt(), a.ST());
+        // the bill's date and currency, both changeable: plain grey lines, no card
+        LinearLayout meta = new LinearLayout(a);
+        meta.setOrientation(LinearLayout.VERTICAL);
+        meta.setPadding(a.dp(2), 0, a.dp(2), 0);
+        TextView dateRow = label(tr("التاريخ") + ": " + dateOf(b.createdAt), 14, Theme.txt2(), a.ST());
         dateRow.setPadding(0, a.dp(2), 0, a.dp(6));
         dateRow.setOnClickListener(v -> pickDate(b, millis -> {
             db.setDate(b.id, millis);
@@ -472,7 +474,7 @@ final class BillUI {
             showBill(b.id);
         }));
         meta.addView(dateRow, a.lp(-1, -2, 0));
-        TextView curRow = a.tv(tr("العملة") + ": " + Money.name(b.currency, a.rtl) + " (" + b.currency + ")", 14, Theme.txt(), a.ST());
+        TextView curRow = label(tr("العملة") + ": " + Money.name(b.currency, a.rtl) + " (" + b.currency + ")", 14, Theme.txt2(), a.ST());
         curRow.setPadding(0, a.dp(6), 0, a.dp(2));
         curRow.setOnClickListener(v -> pickCurrency(b.currency, code -> { db.setCurrency(b.id, code); showBill(b.id); }));
         meta.addView(curRow, a.lp(-1, -2, 0));
@@ -554,9 +556,11 @@ final class BillUI {
         for (Split.Transfer t : tot.transfers) {
             LinearLayout r = new LinearLayout(a);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.addView(a.tv(names.containsKey(t.fromId) ? names.get(t.fromId) : "", 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
-            r.addView(a.tv(tr("يدفع لـ") + " " + (names.containsKey(t.toId) ? names.get(t.toId) : ""), 14, Theme.txt2(), Gravity.CENTER), endLp());
-            r.addView(a.tv(Money.fmt(t.cents, b.currency, a.rtl), 15, Theme.ACCENT, a.EN()), endLp());
+            // one sentence that names who pays whom, then the amount: «إبراهيم يدفع ليوسف 216.67 د.م.»
+            String from = names.containsKey(t.fromId) ? names.get(t.fromId) : "";
+            String to = names.containsKey(t.toId) ? names.get(t.toId) : "";
+            TextView who = label(from + " " + tr("يدفع لـ") + " " + to, 15, Theme.txt(), a.ST());
+            startEnd(r, who, amount(Money.fmt(t.cents, b.currency, a.rtl), 15, Theme.ACCENT, Gravity.CENTER_VERTICAL), 10);
             set.addView(r, gap(8));
         }
         body.addView(set, gap(8));
@@ -1138,7 +1142,7 @@ final class BillUI {
                 new float[]{3f, 2f, 2f}, false, Theme.ACCENT));
         card.addView(divider());
 
-        card.addView(invoiceSection(Icons.PEOPLE, tr("المساهمات")));
+        card.addView(invoiceSection(R.drawable.ic_tb_users_group, tr("المساهمات")));
         card.addView(invoiceRow(new String[]{tr("الاسم"), tr("دفع"), tr("حصته"), tr("الرصيد")},
                 new float[]{2.4f, 2f, 2f, 2f}, true, 0));
         for (Model.Person p : people) {
@@ -1168,7 +1172,9 @@ final class BillUI {
         for (Split.Transfer tr2 : tot.transfers) {
             String from = names.containsKey(tr2.fromId) ? names.get(tr2.fromId) : "";
             String to = names.containsKey(tr2.toId) ? names.get(tr2.toId) : "";
-            card.addView(invoiceRow(new String[]{from + " ← " + to, Report.iso(Money.fmt(tr2.cents, b.currency, a.rtl)), ""},
+            // the same sentence as on the bill page: who pays whom, then the amount
+            card.addView(invoiceRow(new String[]{from + " " + tr("يدفع لـ") + " " + to,
+                            Report.iso(Money.fmt(tr2.cents, b.currency, a.rtl)), ""},
                     new float[]{3f, 2f, 2f}, false, Theme.ACCENT));
         }
         card.addView(divider());
