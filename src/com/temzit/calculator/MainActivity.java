@@ -166,6 +166,7 @@ public class MainActivity extends Activity {
         else if ("report".equals(m)) openBills = 3;
         else if ("billsheet".equals(m)) openBills = 4;
         else if ("settings".equals(m)) openBills = 5;
+        else if ("personsheet".equals(m)) openBills = 6;
         else if ("hist".equals(m) || "histnote".equals(m)) {
             openHist = m;
             if (sp.getString("h", "").isEmpty()) {   // sample entries so the screen can be checked on a fresh install
@@ -193,14 +194,15 @@ public class MainActivity extends Activity {
         else if (which == 2) showBill(id);
         else if (which == 3) showReport(id);
         else if (which == 4) { showBill(id); new BillUI(this).newExpense(id); }
+        else if (which == 6) { showBill(id); new BillUI(this).newPerson(id); }
         else showSettings();
     }
 
     private void seedBill(Bills db) {
         long id = db.addBill(tr("رحلة"), "MAD");
-        long a1 = db.addPerson(id, tr("يوسف"));
-        long a2 = db.addPerson(id, tr("سارة"));
-        long a3 = db.addPerson(id, tr("أمين"));
+        long a1 = db.addPerson(id, tr("يوسف"), "", "");
+        long a2 = db.addPerson(id, tr("سارة"), "", "");
+        long a3 = db.addPerson(id, tr("أمين"), "", "");
         db.saveExpense(new Model.Expense(0, id, tr("عشاء"), 30000, a1, Split.EQUAL, 0));
         db.saveExpense(new Model.Expense(0, id, tr("سيارة أجرة"), 12000, a2, Split.EQUAL, 1));
         Model.Expense museum = new Model.Expense(0, id, tr("متحف"), 9000, a3, Split.EXCLUDE, 2);

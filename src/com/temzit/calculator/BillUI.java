@@ -214,12 +214,22 @@ final class BillUI {
         }
         for (final Model.Person p : people) {
             LinearLayout c = card();
-            c.setOrientation(LinearLayout.HORIZONTAL);
-            c.setGravity(Gravity.CENTER_VERTICAL);
-            TextView nm = a.tv(p.name, 16, Theme.txt(), a.ST());
-            c.addView(nm, a.lp(0, -2, 1));
+            LinearLayout top = new LinearLayout(a);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            top.addView(a.tv(p.name, 16, Theme.txt(), a.ST()), a.lp(0, -2, 1));
             long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
-            c.addView(a.tv(Money.fmt(paid, b.currency, a.rtl), 14, Theme.txt2(), a.EN()), endLp());
+            top.addView(a.tv(Money.fmt(paid, b.currency, a.rtl), 14, Theme.txt2(), a.EN()), endLp());
+            c.addView(top, a.lp(-1, -2, 0));
+            if (!p.item.isEmpty() || !p.paid.isEmpty()) {
+                StringBuilder extra = new StringBuilder();
+                if (!p.item.isEmpty()) extra.append(tr("السلعة")).append(": ").append(p.item);
+                if (!p.paid.isEmpty()) {
+                    if (extra.length() > 0) extra.append(" · ");
+                    extra.append(tr("الدفع")).append(": ").append(p.paid);
+                }
+                c.addView(a.tv(extra.toString(), 13, Theme.txt2(), a.ST()), gap(6));
+            }
+            c.setOnClickListener(v -> editPerson(id, p));
             c.setOnLongClickListener(v -> { confirmDeletePerson(p); return true; });
             body.addView(c, gap(8));
         }
@@ -334,8 +344,14 @@ final class BillUI {
             long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
             long owed = tot.owed.containsKey(p.id) ? tot.owed.get(p.id) : 0;
             long bal = tot.balance.containsKey(p.id) ? tot.balance.get(p.id) : 0;
+            StringBuilder extra = new StringBuilder();
+            if (!p.item.isEmpty()) extra.append(tr("السلعة")).append(": ").append(p.item);
+            if (!p.paid.isEmpty()) {
+                if (extra.length() > 0) extra.append(" · ");
+                extra.append(tr("الدفع")).append(": ").append(p.paid);
+            }
             pr.add(new String[]{p.name, Money.fmt(paid, b.currency, a.rtl), Money.fmt(owed, b.currency, a.rtl),
-                    signed(bal, b.currency, a.rtl)});
+                    signed(bal, b.currency, a.rtl), extra.toString()});
         }
         List<String[]> tr2 = new ArrayList<>();
         for (Split.Transfer t : tot.transfers)
@@ -482,21 +498,35 @@ final class BillUI {
         dlg.show();
     }
 
-    private void addPerson(final long billId) {
+    private void addPerson(final long billId) { editPerson(billId, null); }
+
+    /** Open the participant sheet for a new participant (used by the screen test hook too). */
+    void newPerson(long billId) { editPerson(billId, null); }
+
+    /** Add a participant, or change one; only the name is required. */
+    private void editPerson(final long billId, final Model.Person person) {
+        final boolean editing = person != null;
         final LinearLayout c = new LinearLayout(a);
         c.setOrientation(LinearLayout.VERTICAL);
-        TextView ttl = a.tv("إضافة مشارك", 19, Theme.txt(), Gravity.CENTER);
+        TextView ttl = a.tv(editing ? "تعديل المشارك" : "إضافة مشارك", 19, Theme.txt(), Gravity.CENTER);
         ttl.setTypeface(Typeface.DEFAULT_BOLD);
         c.addView(ttl, a.lp(-1, -2, 0));
-        final EditText nameF = field("اسم المشارك", "", false);
+        final EditText nameF = field("اسم المشارك", editing ? person.name : "", false);
         c.addView(nameF, gap(16));
+        final EditText itemF = field("السلعة", editing ? person.item : "", false);
+        c.addView(itemF, gap(10));
+        final EditText paidF = field("الدفع", editing ? person.paid : "", false);
+        c.addView(paidF, gap(10));
         final Dialog[] holder = new Dialog[1];
         LinearLayout bt = new LinearLayout(a);
         bt.addView(pill("إلغاء", false, v -> holder[0].dismiss()), a.lp(0, -2, 1));
-        TextView ok = pill("إضافة", true, v -> {
+        TextView ok = pill(editing ? "حفظ" : "إضافة", true, v -> {
             String n = nameF.getText().toString().trim();
             if (n.isEmpty()) { toast("اسم المشارك"); return; }
-            db.addPerson(billId, n);
+            String item = itemF.getText().toString().trim();
+            String paid = paidF.getText().toString().trim();
+            if (editing) db.updatePerson(person.id, n, item, paid);
+            else db.addPerson(billId, n, item, paid);
             holder[0].dismiss();
             showBill(billId);
         });

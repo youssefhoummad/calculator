@@ -55,6 +55,7 @@ shot bills bills --es mode bills
 shot bill bill --es mode bill
 shot bill-report report --es mode report
 shot bill-sheet nowelcome --es mode billsheet
+shot bill-person person --es mode personsheet
 shot settings settings --es mode settings
 shot conv nowelcome --es mode conv
 for c in 0 1 2 3 4 5 6 7 8 9 10 11 12; do shot cat-$c nowelcome --es mode conv --es cat $c; done
