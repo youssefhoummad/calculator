@@ -1172,7 +1172,9 @@ final class BillUI {
         for (Split.Transfer tr2 : tot.transfers) {
             String from = names.containsKey(tr2.fromId) ? names.get(tr2.fromId) : "";
             String to = names.containsKey(tr2.toId) ? names.get(tr2.toId) : "";
-            card.addView(invoiceRow(new String[]{from + " ← " + to, Report.iso(Money.fmt(tr2.cents, b.currency, a.rtl)), ""},
+            // the same sentence as on the bill page: who pays whom, then the amount
+            card.addView(invoiceRow(new String[]{from + " " + tr("يدفع لـ") + " " + to,
+                            Report.iso(Money.fmt(tr2.cents, b.currency, a.rtl)), ""},
                     new float[]{3f, 2f, 2f}, false, Theme.ACCENT));
         }
         card.addView(divider());
