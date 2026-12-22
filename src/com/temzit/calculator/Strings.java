@@ -47,6 +47,7 @@ final class Strings {
         p("حفظ", "Save");
         p("حذف الملاحظة", "Delete note");
         p("نسخ", "Copy");
+        p("استعمال النتيجة", "Use the result");
         p("حذف", "Delete");
         p("تم النسخ", "Copied");
         p("تم الحذف", "Deleted");

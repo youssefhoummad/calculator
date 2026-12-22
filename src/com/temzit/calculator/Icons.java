@@ -10,7 +10,7 @@ final class Icons {
     static final int LENGTH = 10, MASS = 11, AREA = 12, TIME = 13, FINANCE = 14, DATA = 15, DATE = 16,
             DISCOUNT = 17, VOLUME = 18, NUMSYS = 19, SPEED = 20, TEMP = 21, BMI = 22, MALE = 23, FEMALE = 24;
     static final int UPDOWN = 6, CHEV = 7, FLOAT = 8;
-    static final int COPY = 25, NOTE = 26, CLOSE = 27, PLUS = 28;
+    static final int COPY = 25, NOTE = 26, CLOSE = 27, PLUS = 28, USE = 29;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -101,6 +101,18 @@ final class Icons {
                 ln(c, ox, oy, s, .22f, .22f, .78f, .78f);
                 ln(c, ox, oy, s, .78f, .22f, .22f, .78f);
                 break;
+            case USE: { // arrow into a tray: put the result back into the calculator
+                ln(c, ox, oy, s, .5f, .1f, .5f, .56f);
+                ln(c, ox, oy, s, .3f, .38f, .5f, .58f);
+                ln(c, ox, oy, s, .7f, .38f, .5f, .58f);
+                Path p = new Path();
+                p.moveTo(ox + s * .14f, oy + s * .64f);
+                p.lineTo(ox + s * .14f, oy + s * .88f);
+                p.lineTo(ox + s * .86f, oy + s * .88f);
+                p.lineTo(ox + s * .86f, oy + s * .64f);
+                c.drawPath(p, P);
+                break;
+            }
             case PLUS:
                 ln(c, ox, oy, s, .5f, .2f, .5f, .8f);
                 ln(c, ox, oy, s, .2f, .5f, .8f, .5f);

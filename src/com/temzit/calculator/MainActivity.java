@@ -876,6 +876,16 @@ public class MainActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(8), dp(8), dp(8), dp(8));
         card.setBackground(rr(Theme.card(), 22, 0, 0));
+        card.addView(menuRow(Icons.USE, "استعمال النتيجة", Theme.icon(), v -> {
+            closeHistMenu();
+            ex.setLength(0);
+            ex.append(res);
+            done = true;
+            topText = Engine.fmtExpr(expr) + "=";
+            tab = 0;
+            screen = 0;
+            showMain();
+        }), lp(-1, -2, 0));
         card.addView(menuRow(Icons.COPY, "نسخ", Theme.icon(), v -> {
             closeHistMenu();
             ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
