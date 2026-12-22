@@ -9,9 +9,11 @@ import android.graphics.Typeface;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
@@ -188,8 +190,25 @@ final class BillUI {
         sv.addView(body);
         col.addView(sv, a.lp(-1, 0, 1));
 
+        // the bill's date and currency, both changeable
+        LinearLayout meta = card();
+        TextView dateRow = a.tv(tr("التاريخ") + ": " + dateOf(b.createdAt), 14, Theme.txt(), a.ST());
+        dateRow.setPadding(0, a.dp(2), 0, a.dp(6));
+        dateRow.setOnClickListener(v -> pickDate(b, millis -> {
+            db.setDate(b.id, millis);
+            String auto = tr("فاتورة") + " " + dateOf(b.createdAt);
+            if (b.name.equals(auto)) db.renameBill(b.id, tr("فاتورة") + " " + dateOf(millis));
+            showBill(b.id);
+        }));
+        meta.addView(dateRow, a.lp(-1, -2, 0));
+        TextView curRow = a.tv(tr("العملة") + ": " + Money.name(b.currency, a.rtl) + " (" + b.currency + ")", 14, Theme.txt(), a.ST());
+        curRow.setPadding(0, a.dp(6), 0, a.dp(2));
+        curRow.setOnClickListener(v -> pickCurrency(b.currency, code -> { db.setCurrency(b.id, code); showBill(b.id); }));
+        meta.addView(curRow, a.lp(-1, -2, 0));
+        body.addView(meta, gap(10));
+
         // participants
-        body.addView(sectionLabel(tr("المشاركون"), tr("إضافة مشارك"), v -> addPerson(id)), gap(4));
+        body.addView(sectionLabel(tr("المشاركون"), tr("إضافة مشارك"), v -> addPerson(id)), gap(18));
         if (people.isEmpty()) {
             body.addView(a.tv("لا يوجد مشاركون", 15, Theme.txt2(), a.ST()), gap(8));
         }
@@ -248,10 +267,6 @@ final class BillUI {
                     bal >= 0 ? Theme.ACCENT : Theme.DANGER, a.EN()), endLp());
             sum.addView(r2, gap(2));
         }
-        TextView cur = a.tv(tr("العملة") + ": " + Money.name(b.currency, a.rtl) + " (" + b.currency + ")", 13, Theme.label(), a.ST());
-        cur.setPadding(0, a.dp(12), 0, 0);
-        cur.setOnClickListener(v -> pickCurrency(b.currency, code -> { db.setCurrency(b.id, code); showBill(b.id); }));
-        sum.addView(cur);
         body.addView(sum, gap(8));
 
         // settlement
@@ -332,6 +347,8 @@ final class BillUI {
     // ---------- dialogs ----------
     interface Pick { void on(String code); }
 
+    interface PickDate { void on(long millis); }
+
     private EditText field(String hint, String value, boolean numeric) {
         EditText f = new EditText(a);
         f.setHint(tr(hint));
@@ -376,37 +393,93 @@ final class BillUI {
         return dlg;
     }
 
+    /** A new bill starts straight away with today's date and the default currency; both can be changed later. */
     private void newBill() {
-        final String[] cur = {a.sp.getString("cur", Money.DEFAULT)};
-        final LinearLayout c = new LinearLayout(a);
-        c.setOrientation(LinearLayout.VERTICAL);
-        TextView ttl = a.tv("فاتورة جديدة", 19, Theme.txt(), Gravity.CENTER);
+        long id = db.addBill(tr("فاتورة") + " " + dateOf(System.currentTimeMillis()), a.sp.getString("cur", Money.DEFAULT));
+        showBill(id);
+    }
+
+    /** Change the bill's date; the automatic name follows it while the name is still the automatic one. */
+    private void pickDate(final Model.Bill b, final PickDate done) {
+        final java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(b.createdAt);
+        final int[] picked = {c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)};
+        final Dialog dlg = new Dialog(a);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(a.rr(Theme.card(), 28, 0, 0));
+        card.setPadding(a.dp(20), a.dp(18), a.dp(20), a.dp(16));
+        TextView ttl = a.tv("التاريخ", 19, Theme.txt(), Gravity.CENTER);
         ttl.setTypeface(Typeface.DEFAULT_BOLD);
-        c.addView(ttl, a.lp(-1, -2, 0));
-        final EditText nameF = field("اسم الفاتورة", tr("فاتورة") + " " + dateOf(System.currentTimeMillis()), false);
-        c.addView(nameF, gap(16));
-        final TextView curRow = a.tv("", 15, Theme.txt(), a.ST());
-        curRow.setBackground(a.rr(Theme.field(), 14, 0, 0));
-        curRow.setPadding(a.dp(14), a.dp(13), a.dp(14), a.dp(13));
-        c.addView(curRow, gap(10));
-        final Dialog[] holder = new Dialog[1];
-        final Runnable paint = () -> curRow.setText(tr("العملة") + ": " + Money.name(cur[0], a.rtl) + " (" + cur[0] + ")");
-        paint.run();
-        curRow.setOnClickListener(v -> pickCurrency(cur[0], code -> { cur[0] = code; paint.run(); }));
+        card.addView(ttl, a.lp(-1, -2, 0));
+        LinearLayout pk = new LinearLayout(a);
+        pk.setPadding(0, a.dp(12), 0, 0);
+        final android.widget.NumberPicker day = new android.widget.NumberPicker(a);
+        final android.widget.NumberPicker month = new android.widget.NumberPicker(a);
+        final android.widget.NumberPicker year = new android.widget.NumberPicker(a);
+        day.setMinValue(1);
+        day.setMaxValue(31);
+        day.setValue(picked[2]);
+        month.setMinValue(1);
+        month.setMaxValue(12);
+        month.setValue(picked[1] + 1);
+        month.setDisplayedValues(new String[]{tr("يناير"), tr("فبراير"), tr("مارس"), tr("أبريل"), tr("مايو"), tr("يونيو"),
+                tr("يوليو"), tr("أغسطس"), tr("سبتمبر"), tr("أكتوبر"), tr("نوفمبر"), tr("ديسمبر")});
+        year.setMinValue(2000);
+        year.setMaxValue(2100);
+        year.setValue(picked[0]);
+        for (android.widget.NumberPicker np : new android.widget.NumberPicker[]{day, month, year}) {
+            np.setWrapSelectorWheel(false);
+            np.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            if (Build.VERSION.SDK_INT >= 29) np.setTextColor(Theme.ACCENT);
+            try {
+                java.lang.reflect.Field f = android.widget.NumberPicker.class.getDeclaredField("mSelectionDivider");
+                f.setAccessible(true);
+                f.set(np, new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            } catch (Throwable t) { /* keep the default divider */ }
+        }
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.addView(a.tv("يوم", 13, Theme.label(), Gravity.CENTER));
+        col.addView(day);
+        LinearLayout colM = new LinearLayout(a);
+        colM.setOrientation(LinearLayout.VERTICAL);
+        colM.setGravity(Gravity.CENTER_HORIZONTAL);
+        colM.addView(a.tv("شهر", 13, Theme.label(), Gravity.CENTER));
+        colM.addView(month);
+        LinearLayout colY = new LinearLayout(a);
+        colY.setOrientation(LinearLayout.VERTICAL);
+        colY.setGravity(Gravity.CENTER_HORIZONTAL);
+        colY.addView(a.tv("سنة", 13, Theme.label(), Gravity.CENTER));
+        colY.addView(year);
+        pk.addView(colY, a.lp(0, -2, 1));
+        pk.addView(colM, a.lp(0, -2, 1));
+        pk.addView(col, a.lp(0, -2, 1));
+        card.addView(pk, a.lp(-1, -2, 0));
         LinearLayout bt = new LinearLayout(a);
-        bt.addView(pill("إلغاء", false, v -> holder[0].dismiss()), a.lp(0, -2, 1));
-        TextView ok = pill("إنشاء", true, v -> {
-            String n = nameF.getText().toString().trim();
-            if (n.isEmpty()) n = tr("فاتورة") + " " + dateOf(System.currentTimeMillis());
-            long id = db.addBill(n, cur[0]);
-            holder[0].dismiss();
-            showBill(id);
+        bt.addView(pill("إلغاء", false, v -> dlg.dismiss()), a.lp(0, -2, 1));
+        TextView ok = pill("حفظ", true, v -> {
+            java.util.Calendar n = java.util.Calendar.getInstance();
+            n.set(year.getValue(), month.getValue() - 1, day.getValue(), 12, 0, 0);
+            n.set(java.util.Calendar.MILLISECOND, 0);
+            dlg.dismiss();
+            done.on(n.getTimeInMillis());
         });
         LinearLayout.LayoutParams okp = a.lp(0, -2, 1);
         okp.leftMargin = a.dp(8);
         bt.addView(ok, okp);
-        c.addView(bt, gap(18));
-        holder[0] = sheet(c, false);
+        card.addView(bt, gap(18));
+        FrameLayout wrap = new FrameLayout(a);
+        wrap.setPadding(a.dp(16), a.dp(24), a.dp(16), a.dp(24));
+        wrap.addView(card, new FrameLayout.LayoutParams(-1, -2));
+        dlg.setContentView(wrap);
+        Window w = dlg.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        w.setLayout(-1, -2);
+        w.setGravity(Gravity.CENTER);
+        dlg.show();
     }
 
     private void addPerson(final long billId) {

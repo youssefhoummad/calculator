@@ -69,6 +69,12 @@ final class Bills extends SQLiteOpenHelper {
         getWritableDatabase().update("bills", v, "id=?", new String[]{Long.toString(id)});
     }
 
+    void setDate(long id, long millis) {
+        ContentValues v = new ContentValues();
+        v.put("created_at", millis);
+        getWritableDatabase().update("bills", v, "id=?", new String[]{Long.toString(id)});
+    }
+
     void setCurrency(long id, String code) {
         ContentValues v = new ContentValues();
         v.put("currency", code);
