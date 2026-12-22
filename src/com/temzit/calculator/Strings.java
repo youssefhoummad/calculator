@@ -76,6 +76,7 @@ final class Strings {
         p("حصته", "share");
         p("الرصيد", "balance");
         p("العملة", "Currency");
+        p("التاريخ", "Date");
         p("التسوية", "Settlement");
         p("يدفع لـ", "pays");
         p("الحساب متوازن", "All settled");
@@ -139,7 +140,6 @@ final class Strings {
         p("الوقت", "Time");
         p("مالية", "Finance");
         p("البيانات", "Data");
-        p("التاريخ", "Date");
         p("الخصم", "Discount");
         p("الحجم", "Volume");
         p("نظام الأرقام", "Number system");
