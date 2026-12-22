@@ -165,7 +165,7 @@ final class Bills extends SQLiteOpenHelper {
                 new String[]{Long.toString(e.id)})) {
             while (c.moveToNext()) {
                 if (c.getInt(2) != 0) e.excluded.add(c.getLong(0));
-                else e.manual.put(c.getLong(0), c.getLong(1));
+                e.shares.put(c.getLong(0), c.getLong(1));
             }
         }
     }
@@ -188,24 +188,13 @@ final class Bills extends SQLiteOpenHelper {
                 e.id = d.insert("expenses", null, v);
             }
             d.delete("shares", "expense_id=?", new String[]{Long.toString(e.id)});
-            if (Split.MANUAL.equals(e.mode)) {
-                for (java.util.Map.Entry<Long, Long> s : e.manual.entrySet()) {
-                    ContentValues sv = new ContentValues();
-                    sv.put("expense_id", e.id);
-                    sv.put("person_id", s.getKey());
-                    sv.put("cents", s.getValue());
-                    sv.put("excluded", 0);
-                    d.insert("shares", null, sv);
-                }
-            } else if (Split.EXCLUDE.equals(e.mode)) {
-                for (Long p : e.excluded) {
-                    ContentValues sv = new ContentValues();
-                    sv.put("expense_id", e.id);
-                    sv.put("person_id", p);
-                    sv.put("cents", 0);
-                    sv.put("excluded", 1);
-                    d.insert("shares", null, sv);
-                }
+            for (java.util.Map.Entry<Long, Long> s : e.shares.entrySet()) {
+                ContentValues sv = new ContentValues();
+                sv.put("expense_id", e.id);
+                sv.put("person_id", s.getKey());
+                sv.put("cents", s.getValue());
+                sv.put("excluded", e.excluded.contains(s.getKey()) ? 1 : 0);
+                d.insert("shares", null, sv);
             }
             d.setTransactionSuccessful();
         } finally {

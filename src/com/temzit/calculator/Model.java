@@ -33,7 +33,8 @@ final class Model {
         long id, billId, cents, payerId;
         String title, mode;
         int pos;
-        final Map<Long, Long> manual = new LinkedHashMap<>();
+        /** Each participant's cut of this expense, in cents, fixed when it was saved. */
+        final Map<Long, Long> shares = new LinkedHashMap<>();
         final Set<Long> excluded = new LinkedHashSet<>();
 
         Expense(long id, long billId, String title, long cents, long payerId, String mode, int pos) {

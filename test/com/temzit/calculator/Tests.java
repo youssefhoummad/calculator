@@ -135,6 +135,12 @@ public class Tests {
         Model.Expense e1 = new Model.Expense(1, 1, "dinner", 30000, 1, Split.EQUAL, 0);
         Model.Expense e2 = new Model.Expense(2, 1, "taxi", 6000, 3, Split.EXCLUDE, 1);
         e2.excluded.add(2L);
+        List<Long> ids = Arrays.asList(1L, 2L, 3L);
+        Split.materialise(e1, ids);
+        Split.materialise(e2, ids);
+        eq("materialised equal share", 10000L, e1.shares.get(1L));
+        eq("materialised excluded share", 0L, e2.shares.get(2L));
+        eq("materialised excluded other", 3000L, e2.shares.get(1L));
         Split.Totals tot = Split.totals(people, Arrays.asList(e1, e2));
         eq("bill total", 36000L, tot.total);
         eq("paid by 1", 30000L, tot.paid.get(1L));
@@ -147,8 +153,9 @@ public class Tests {
         eq("one payment settles it", 2, tot.transfers.size());
         // manual shares must be reported as entered
         Model.Expense e3 = new Model.Expense(3, 1, "hotel", 10000, 2, Split.MANUAL, 2);
-        e3.manual.put(1L, 7000L); e3.manual.put(2L, 3000L);
-        Map<Long, Long> cuts = Split.cuts(10000, Split.MANUAL, three, e3.manual, new LinkedHashSet<Long>());
+        e3.shares.put(1L, 7000L); e3.shares.put(2L, 3000L);
+        Split.materialise(e3, three);
+        Map<Long, Long> cuts = e3.shares;
         eq("manual 1", 7000L, cuts.get(1L));
         eq("manual 2", 3000L, cuts.get(2L));
         // report

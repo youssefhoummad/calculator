@@ -533,7 +533,7 @@ final class BillUI {
                     LinearLayout r = new LinearLayout(a);
                     r.setGravity(Gravity.CENTER_VERTICAL);
                     r.addView(a.tv(p.name, 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
-                    EditText f = field("0.00", work.manual.containsKey(p.id) ? Money.plain(work.manual.get(p.id)) : "", true);
+                    EditText f = field("0.00", work.shares.containsKey(p.id) ? Money.plain(work.shares.get(p.id)) : "", true);
                     manualFields.put(p.id, f);
                     r.addView(f, a.lp(a.dp(120), a.dp(46), 0));
                     dyn.addView(r, gap(6));
@@ -585,20 +585,26 @@ final class BillUI {
             work.cents = cents;
             work.payerId = payer[0];
             work.mode = mode[0];
-            work.manual.clear();
+            work.shares.clear();
             work.excluded.clear();
+            List<Long> ids = new ArrayList<>();
+            for (Model.Person p : people) ids.add(p.id);
+            Map<Long, Long> entered = new LinkedHashMap<>();
             if (Split.MANUAL.equals(mode[0])) {
                 long sum = 0;
                 for (Map.Entry<Long, EditText> f : manualFields.entrySet()) {
                     long amt = Money.parse(f.getValue().getText().toString());
                     if (amt < 0) amt = 0;
-                    work.manual.put(f.getKey(), amt);
+                    entered.put(f.getKey(), amt);
                     sum += amt;
                 }
                 if (sum != cents) { toast("المبلغ لا يطابق الحصص"); return; }
             } else if (Split.EXCLUDE.equals(mode[0])) {
                 work.excluded.addAll(excluded);
             }
+            // the shares are fixed now, so adding a participant later does not rewrite this expense
+            if (Split.MANUAL.equals(mode[0])) work.shares.putAll(entered);
+            Split.materialise(work, ids);
             db.saveExpense(work);
             holder[0].dismiss();
             showBill(billId);

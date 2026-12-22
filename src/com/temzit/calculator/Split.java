@@ -85,6 +85,14 @@ final class Split {
     }
 
 
+
+    /** Fix an expense's shares from its mode and the bill's participants, so a later change does not rewrite it. */
+    static void materialise(Model.Expense e, List<Long> people) {
+        Map<Long, Long> fixed = new LinkedHashMap<>(cuts(e.cents, e.mode, people, e.shares, e.excluded));
+        e.shares.clear();
+        for (Long p : people) e.shares.put(p, fixed.containsKey(p) ? fixed.get(p) : 0L);
+    }
+
     /** Everything the screens and the report need about one bill. */
     static final class Totals {
         long total;
@@ -100,7 +108,7 @@ final class Split {
         for (Model.Expense e : expenses) {
             t.total += e.cents;
             t.paid.put(e.payerId, (t.paid.containsKey(e.payerId) ? t.paid.get(e.payerId) : 0) + e.cents);
-            for (Map.Entry<Long, Long> c : cuts(e.cents, e.mode, ids, e.manual, e.excluded).entrySet())
+            for (Map.Entry<Long, Long> c : e.shares.entrySet())
                 t.owed.put(c.getKey(), (t.owed.containsKey(c.getKey()) ? t.owed.get(c.getKey()) : 0) + c.getValue());
         }
         t.balance.putAll(balances(ids, t.paid, t.owed));
