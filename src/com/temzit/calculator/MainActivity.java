@@ -131,7 +131,8 @@ public class MainActivity extends Activity {
         }
         if (openMenu) {
             openMenu = false;
-            if (dotsBtn != null) showMenu(dotsBtn);
+            final View d = dotsBtn;
+            if (d != null) d.post(() -> showMenu(d));   // after the window is attached
             return;
         }
         if (openBills > 0) {
