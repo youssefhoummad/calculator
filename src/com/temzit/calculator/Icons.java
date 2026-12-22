@@ -11,6 +11,7 @@ final class Icons {
             DISCOUNT = 17, VOLUME = 18, NUMSYS = 19, SPEED = 20, TEMP = 21, BMI = 22, MALE = 23, FEMALE = 24;
     static final int UPDOWN = 6, CHEV = 7, FLOAT = 8;
     static final int COPY = 25, NOTE = 26, CLOSE = 27, PLUS = 28, USE = 29;
+    static final int PEOPLE = 30, RECEIPT = 31, BARS = 32, SHIELD = 33;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -113,6 +114,45 @@ final class Icons {
                 c.drawPath(p, P);
                 break;
             }
+            case SHIELD: { // privacy
+                Path p = new Path();
+                p.moveTo(ox + s * .5f, oy + s * .1f);
+                p.lineTo(ox + s * .84f, oy + s * .24f);
+                p.lineTo(ox + s * .84f, oy + s * .5f);
+                p.quadTo(ox + s * .84f, oy + s * .78f, ox + s * .5f, oy + s * .9f);
+                p.quadTo(ox + s * .16f, oy + s * .78f, ox + s * .16f, oy + s * .5f);
+                p.lineTo(ox + s * .16f, oy + s * .24f);
+                p.close();
+                c.drawPath(p, P);
+                break;
+            }
+            case PEOPLE: // two people: participants
+                c.drawCircle(ox + s * .36f, oy + s * .3f, s * .13f, P);
+                c.drawArc(r(ox, oy, s, .14f, .44f, .58f, .86f), 180, 180, false, P);
+                c.drawCircle(ox + s * .68f, oy + s * .34f, s * .11f, P);
+                c.drawArc(r(ox, oy, s, .5f, .5f, .88f, .88f), 180, 180, false, P);
+                break;
+            case RECEIPT: { // a receipt with a torn edge: expenses
+                c.drawRoundRect(r(ox, oy, s, .18f, .1f, .82f, .72f), s * .08f, s * .08f, P);
+                ln(c, ox, oy, s, .32f, .3f, .68f, .3f);
+                ln(c, ox, oy, s, .32f, .44f, .68f, .44f);
+                ln(c, ox, oy, s, .32f, .58f, .56f, .58f);
+                Path p = new Path();
+                p.moveTo(ox + s * .18f, oy + s * .72f);
+                p.lineTo(ox + s * .32f, oy + s * .86f);
+                p.lineTo(ox + s * .45f, oy + s * .72f);
+                p.lineTo(ox + s * .58f, oy + s * .86f);
+                p.lineTo(ox + s * .7f, oy + s * .72f);
+                p.lineTo(ox + s * .82f, oy + s * .86f);
+                c.drawPath(p, P);
+                break;
+            }
+            case BARS: // a small bar chart: the summary
+                ln(c, ox, oy, s, .14f, .88f, .86f, .88f);
+                ln(c, ox, oy, s, .3f, .88f, .3f, .54f);
+                ln(c, ox, oy, s, .5f, .88f, .5f, .28f);
+                ln(c, ox, oy, s, .7f, .88f, .7f, .66f);
+                break;
             case PLUS:
                 ln(c, ox, oy, s, .5f, .2f, .5f, .8f);
                 ln(c, ox, oy, s, .2f, .5f, .8f, .5f);

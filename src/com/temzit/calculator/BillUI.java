@@ -80,17 +80,21 @@ final class BillUI {
         return h;
     }
 
-    private View sectionLabel(String label, String action, View.OnClickListener actionClick) {
+    /** A section title with its icon, and a «+» at the end side when the section can be added to. */
+    private View sectionLabel(int icon, String label, View.OnClickListener addClick) {
         LinearLayout row = new LinearLayout(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        IconView ic = new IconView(a, icon, Theme.ACCENT, 20);
+        ic.setClickable(false);
+        row.addView(ic, a.lp(a.dp(22), a.dp(22), 0));
         TextView t = a.tv(label, 17, Theme.txt(), a.ST());
         t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(a.dp(8), 0, 0, 0);
         row.addView(t, a.lp(0, -2, 1));
-        if (action != null) {
-            TextView b = a.tv(action, 14, Theme.ACCENT, a.EN());
-            b.setPadding(a.dp(8), a.dp(6), a.dp(8), a.dp(6));
-            b.setOnClickListener(actionClick);
-            row.addView(b);
+        if (addClick != null) {
+            IconView plus = new IconView(a, Icons.PLUS, Theme.ACCENT, 22);
+            plus.setOnClickListener(addClick);
+            row.addView(plus, a.lp(a.dp(44), a.dp(44), 0));
         }
         return row;
     }
@@ -208,7 +212,7 @@ final class BillUI {
         body.addView(meta, gap(10));
 
         // participants
-        body.addView(sectionLabel(tr("المشاركون"), tr("إضافة مشارك"), v -> addPerson(id)), gap(18));
+        body.addView(sectionLabel(Icons.PEOPLE, tr("المشاركون"), v -> addPerson(id)), gap(18));
         if (people.isEmpty()) {
             body.addView(a.tv("لا يوجد مشاركون", 15, Theme.txt2(), a.ST()), gap(8));
         }
@@ -235,7 +239,7 @@ final class BillUI {
         }
 
         // expenses
-        body.addView(sectionLabel(tr("المصاريف"), tr("إضافة مصروف"), v -> editExpense(id, -1)), gap(18));
+        body.addView(sectionLabel(Icons.RECEIPT, tr("المصاريف"), v -> editExpense(id, -1)), gap(18));
         if (exps.isEmpty()) body.addView(a.tv("لا توجد مصاريف", 15, Theme.txt2(), a.ST()), gap(8));
         for (final Model.Expense e : exps) {
             LinearLayout c = card();
@@ -253,7 +257,7 @@ final class BillUI {
         }
 
         // summary
-        body.addView(sectionLabel(tr("الملخص"), null, null), gap(18));
+        body.addView(sectionLabel(Icons.BARS, tr("الملخص"), null), gap(18));
         LinearLayout sum = card();
         LinearLayout tRow = new LinearLayout(a);
         tRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -280,7 +284,7 @@ final class BillUI {
         body.addView(sum, gap(8));
 
         // settlement
-        body.addView(sectionLabel(tr("التسوية"), null, null), gap(18));
+        body.addView(sectionLabel(Icons.SWAP, tr("التسوية"), null), gap(18));
         LinearLayout set = card();
         if (tot.transfers.isEmpty()) set.addView(a.tv("الحساب متوازن", 15, Theme.txt2(), a.ST()));
         for (Split.Transfer t : tot.transfers) {
@@ -816,7 +820,7 @@ final class BillUI {
         col.addView(sv, a.lp(-1, 0, 1));
 
         final String theme = a.sp.getString("theme", "auto");
-        body.addView(sectionLabel(tr("المظهر"), null, null), gap(4));
+        body.addView(sectionLabel(Icons.FLOAT, tr("المظهر"), null), gap(4));
         LinearLayout th = card();
         LinearLayout row = new LinearLayout(a);
         String[][] opts = {{"light", "فاتح"}, {"dark", "داكن"}, {"auto", "تلقائي"}};
@@ -830,7 +834,7 @@ final class BillUI {
         th.addView(row, a.lp(-1, -2, 0));
         body.addView(th, gap(8));
 
-        body.addView(sectionLabel(tr("العملة الافتراضية"), null, null), gap(18));
+        body.addView(sectionLabel(Icons.FINANCE, tr("العملة الافتراضية"), null), gap(18));
         LinearLayout curCard = card();
         final String cur = a.sp.getString("cur", Money.DEFAULT);
         TextView curRow = a.tv(Money.name(cur, a.rtl) + " (" + cur + ")", 15, Theme.txt(), a.ST());
@@ -841,7 +845,7 @@ final class BillUI {
         curCard.addView(curRow, a.lp(-1, -2, 0));
         body.addView(curCard, gap(8));
 
-        body.addView(sectionLabel(tr("إدارة البيانات"), null, null), gap(18));
+        body.addView(sectionLabel(Icons.DATA, tr("إدارة البيانات"), null), gap(18));
         LinearLayout data = card();
         TextView delBills = a.tv("حذف كل الفواتير", 15, Theme.DANGER, a.ST());
         delBills.setPadding(0, a.dp(6), 0, a.dp(10));
@@ -858,7 +862,7 @@ final class BillUI {
         data.addView(delHist, a.lp(-1, -2, 0));
         body.addView(data, gap(8));
 
-        body.addView(sectionLabel(tr("الخصوصية"), null, null), gap(18));
+        body.addView(sectionLabel(Icons.SHIELD, tr("الخصوصية"), null), gap(18));
         LinearLayout priv = card();
         TextView pv = a.tv("كل شيء يُحفظ في قاعدة بيانات على جهازك فقط. التطبيق لا يستعمل الإنترنت ولا يرسل أي بيانات، ولا يقرأ حسابك ولا جهات اتصالك.", 14, Theme.txt2(), a.ST());
         pv.setLineSpacing(0, 1.3f);
