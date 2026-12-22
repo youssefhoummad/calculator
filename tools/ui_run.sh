@@ -51,11 +51,11 @@ adb shell uiautomator dump /sdcard/hs2.xml >/dev/null; adb pull /sdcard/hs2.xml 
 echo "== hist-select2"; python3 tools/ui_check.py shots/$NAME-hist-select2.xml $LANG_ $(W) histselect2 || FAIL=1
 adb shell input keyevent KEYCODE_BACK; sleep 1
 # bill splitter: list, detail, report, expense sheet, settings
-shot bills nowelcome --es mode bills
-shot bill nowelcome --es mode bill
-shot bill-report nowelcome --es mode report
+shot bills bills --es mode bills
+shot bill bill --es mode bill
+shot bill-report report --es mode report
 shot bill-sheet nowelcome --es mode billsheet
-shot settings nowelcome --es mode settings
+shot settings settings --es mode settings
 shot conv nowelcome --es mode conv
 for c in 0 1 2 3 4 5 6 7 8 9 10 11 12; do shot cat-$c nowelcome --es mode conv --es cat $c; done
 # floating mini calculator: grant the overlay permission through appops (the runtime settings screen cannot be driven here)

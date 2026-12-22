@@ -190,8 +190,25 @@ final class BillUI {
         sv.addView(body);
         col.addView(sv, a.lp(-1, 0, 1));
 
+        // the bill's date and currency, both changeable
+        LinearLayout meta = card();
+        TextView dateRow = a.tv(tr("التاريخ") + ": " + dateOf(b.createdAt), 14, Theme.txt(), a.ST());
+        dateRow.setPadding(0, a.dp(2), 0, a.dp(6));
+        dateRow.setOnClickListener(v -> pickDate(b, millis -> {
+            db.setDate(b.id, millis);
+            String auto = tr("فاتورة") + " " + dateOf(b.createdAt);
+            if (b.name.equals(auto)) db.renameBill(b.id, tr("فاتورة") + " " + dateOf(millis));
+            showBill(b.id);
+        }));
+        meta.addView(dateRow, a.lp(-1, -2, 0));
+        TextView curRow = a.tv(tr("العملة") + ": " + Money.name(b.currency, a.rtl) + " (" + b.currency + ")", 14, Theme.txt(), a.ST());
+        curRow.setPadding(0, a.dp(6), 0, a.dp(2));
+        curRow.setOnClickListener(v -> pickCurrency(b.currency, code -> { db.setCurrency(b.id, code); showBill(b.id); }));
+        meta.addView(curRow, a.lp(-1, -2, 0));
+        body.addView(meta, gap(10));
+
         // participants
-        body.addView(sectionLabel(tr("المشاركون"), tr("إضافة مشارك"), v -> addPerson(id)), gap(4));
+        body.addView(sectionLabel(tr("المشاركون"), tr("إضافة مشارك"), v -> addPerson(id)), gap(18));
         if (people.isEmpty()) {
             body.addView(a.tv("لا يوجد مشاركون", 15, Theme.txt2(), a.ST()), gap(8));
         }
@@ -250,19 +267,6 @@ final class BillUI {
                     bal >= 0 ? Theme.ACCENT : Theme.DANGER, a.EN()), endLp());
             sum.addView(r2, gap(2));
         }
-        TextView cur = a.tv(tr("العملة") + ": " + Money.name(b.currency, a.rtl) + " (" + b.currency + ")", 13, Theme.label(), a.ST());
-        cur.setPadding(0, a.dp(12), 0, 0);
-        cur.setOnClickListener(v -> pickCurrency(b.currency, code -> { db.setCurrency(b.id, code); showBill(b.id); }));
-        sum.addView(cur);
-        TextView dateRow = a.tv(tr("التاريخ") + ": " + dateOf(b.createdAt), 13, Theme.label(), a.ST());
-        dateRow.setPadding(0, a.dp(6), 0, 0);
-        dateRow.setOnClickListener(v -> pickDate(b, millis -> {
-            db.setDate(b.id, millis);
-            String auto = tr("فاتورة") + " " + dateOf(b.createdAt);
-            if (b.name.equals(auto)) db.renameBill(b.id, tr("فاتورة") + " " + dateOf(millis));
-            showBill(b.id);
-        }));
-        sum.addView(dateRow);
         body.addView(sum, gap(8));
 
         // settlement

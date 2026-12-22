@@ -47,7 +47,7 @@ if expect == 'histselect2' and ('2 ' + LBL['sel']) not in all_text:
 AR = lang == 'ar'
 NEED = {
     'bills': ['\u0631\u062d\u0644\u0629'] if AR else ['Trip'],
-    'bill': ['\u0627\u0644\u062a\u0633\u0648\u064a\u0629', '\u0627\u0644\u062a\u0627\u0631\u064a\u062e'] if AR else ['Settlement', 'Date'],
+    'bill': ['\u0627\u0644\u0645\u0634\u0627\u0631\u0643\u0648\u0646', '\u0627\u0644\u062a\u0627\u0631\u064a\u062e'] if AR else ['Participants', 'Date'],
     'report': ['\u0627\u0644\u062a\u0642\u0631\u064a\u0631'] if AR else ['Report'],
     'settings': ['\u0627\u0644\u0645\u0638\u0647\u0631'] if AR else ['Appearance'],
 }
