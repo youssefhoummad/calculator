@@ -27,10 +27,13 @@ final class Report {
             b.append(i++).append(") ").append(e[0]).append(" — ").append(e[1]).append(" — ")
                     .append(Strings.tr("دفعها", arabic)).append(' ').append(e[2]).append(" — ").append(e[3]).append('\n');
         b.append('\n').append(Strings.tr("المساهمات", arabic)).append('\n');
-        for (String[] p : people)
+        for (String[] p : people) {
             b.append(p[0]).append(": ").append(Strings.tr("دفع", arabic)).append(' ').append(p[1]).append(" — ")
                     .append(Strings.tr("حصته", arabic)).append(' ').append(p[2]).append(" — ")
-                    .append(Strings.tr("الرصيد", arabic)).append(' ').append(p[3]).append('\n');
+                    .append(Strings.tr("الرصيد", arabic)).append(' ').append(p[3]);
+            if (p.length > 4 && p[4] != null && !p[4].isEmpty()) b.append(" — ").append(p[4]);
+            b.append('\n');
+        }
         b.append('\n').append(Strings.tr("التسوية", arabic)).append('\n');
         if (transfers.isEmpty()) b.append(Strings.tr("الحساب متوازن", arabic)).append('\n');
         for (String[] t : transfers)

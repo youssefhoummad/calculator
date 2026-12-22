@@ -108,6 +108,9 @@ final class Strings {
         p("إنشاء", "Create");
         p("إضافة", "Add");
         p("اسم المشارك", "Participant name");
+        p("السلعة", "Item");
+        p("الدفع", "Payment");
+        p("تعديل المشارك", "Edit participant");
         p("الإعدادات", "Settings");
         p("المظهر", "Appearance");
         p("فاتح", "Light");

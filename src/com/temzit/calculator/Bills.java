@@ -12,7 +12,7 @@ import java.util.List;
 /** The bill splitter's own SQLite database, on the phone only. */
 final class Bills extends SQLiteOpenHelper {
     private static final String NAME = "bills.db";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static Bills shared;
 
     static synchronized Bills get(Context c) {
@@ -26,7 +26,8 @@ final class Bills extends SQLiteOpenHelper {
         d.execSQL("CREATE TABLE bills(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,"
                 + " currency TEXT NOT NULL, created_at INTEGER NOT NULL)");
         d.execSQL("CREATE TABLE people(id INTEGER PRIMARY KEY AUTOINCREMENT, bill_id INTEGER NOT NULL,"
-                + " name TEXT NOT NULL, pos INTEGER NOT NULL)");
+                + " name TEXT NOT NULL, pos INTEGER NOT NULL, item TEXT NOT NULL DEFAULT '',"
+                + " paid TEXT NOT NULL DEFAULT '')");
         d.execSQL("CREATE TABLE expenses(id INTEGER PRIMARY KEY AUTOINCREMENT, bill_id INTEGER NOT NULL,"
                 + " title TEXT NOT NULL, cents INTEGER NOT NULL, payer_id INTEGER NOT NULL,"
                 + " mode TEXT NOT NULL, pos INTEGER NOT NULL)");
@@ -34,7 +35,13 @@ final class Bills extends SQLiteOpenHelper {
                 + " cents INTEGER NOT NULL, excluded INTEGER NOT NULL, PRIMARY KEY(expense_id, person_id))");
     }
 
-    @Override public void onUpgrade(SQLiteDatabase d, int from, int to) { /* version 1 */ }
+    @Override public void onUpgrade(SQLiteDatabase d, int from, int to) {
+        // version 2 adds the two optional fields to a participant
+        if (from < 2) {
+            d.execSQL("ALTER TABLE people ADD COLUMN item TEXT NOT NULL DEFAULT ''");
+            d.execSQL("ALTER TABLE people ADD COLUMN paid TEXT NOT NULL DEFAULT ''");
+        }
+    }
 
     // ---------- bills ----------
     List<Model.Bill> bills() {
@@ -103,19 +110,34 @@ final class Bills extends SQLiteOpenHelper {
     List<Model.Person> people(long billId) {
         List<Model.Person> out = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT id, bill_id, name, pos FROM people WHERE bill_id=? ORDER BY pos, id",
+                "SELECT id, bill_id, name, pos, item, paid FROM people WHERE bill_id=? ORDER BY pos, id",
                 new String[]{Long.toString(billId)})) {
-            while (c.moveToNext()) out.add(new Model.Person(c.getLong(0), c.getLong(1), c.getString(2), c.getInt(3)));
+            while (c.moveToNext()) {
+                Model.Person p = new Model.Person(c.getLong(0), c.getLong(1), c.getString(2), c.getInt(3));
+                p.item = c.getString(4);
+                p.paid = c.getString(5);
+                out.add(p);
+            }
         }
         return out;
     }
 
-    long addPerson(long billId, String name) {
+    long addPerson(long billId, String name, String item, String paid) {
         ContentValues v = new ContentValues();
         v.put("bill_id", billId);
         v.put("name", name);
+        v.put("item", item);
+        v.put("paid", paid);
         v.put("pos", people(billId).size());
         return getWritableDatabase().insert("people", null, v);
+    }
+
+    void updatePerson(long id, String name, String item, String paid) {
+        ContentValues v = new ContentValues();
+        v.put("name", name);
+        v.put("item", item);
+        v.put("paid", paid);
+        getWritableDatabase().update("people", v, "id=?", new String[]{Long.toString(id)});
     }
 
     /** True when the person paid nothing and has no shares, so removing them leaves the bill correct. */
