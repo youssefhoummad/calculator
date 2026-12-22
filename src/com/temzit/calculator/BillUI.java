@@ -123,6 +123,21 @@ final class BillUI {
         return row;
     }
 
+    /** A start-side view and an end-side view in one row: in Arabic the start side is the right, so it goes in last. */
+    private void startEnd(LinearLayout row, View start, View end, int gapDp) {
+        LinearLayout.LayoutParams sp = a.lp(0, -2, 1);
+        LinearLayout.LayoutParams ep = a.lp(-2, -2, 0);
+        if (a.rtl) {
+            ep.rightMargin = a.dp(gapDp);
+            row.addView(end, ep);
+            row.addView(start, sp);
+        } else {
+            ep.leftMargin = a.dp(gapDp);
+            row.addView(start, sp);
+            row.addView(end, ep);
+        }
+    }
+
     /** Layout params for the amount at the end of a row, with a gap from the name. */
     private LinearLayout.LayoutParams endLp() {
         LinearLayout.LayoutParams p = a.lp(-2, -2, 0);
@@ -472,9 +487,9 @@ final class BillUI {
             LinearLayout c = card();
             LinearLayout top = new LinearLayout(a);
             top.setGravity(Gravity.CENTER_VERTICAL);
-            top.addView(a.tv(p.name, 16, Theme.txt(), a.ST()), a.lp(0, -2, 1));
             long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
-            top.addView(a.tv(Money.fmt(paid, b.currency, a.rtl), 14, Theme.txt2(), a.EN()), endLp());
+            startEnd(top, a.tv(p.name, 16, Theme.txt(), a.ST()),
+                    amount(Money.fmt(paid, b.currency, a.rtl), 14, Theme.txt2(), Gravity.CENTER_VERTICAL), 10);
             c.addView(top, a.lp(-1, -2, 0));
             if (!p.item.isEmpty() || !p.paid.isEmpty()) {
                 StringBuilder extra = new StringBuilder();
@@ -497,9 +512,8 @@ final class BillUI {
             LinearLayout c = card();
             LinearLayout top = new LinearLayout(a);
             top.setGravity(Gravity.CENTER_VERTICAL);
-            TextView nm = a.tv(e.title, 16, Theme.txt(), a.ST());
-            top.addView(nm, a.lp(0, -2, 1));
-            top.addView(a.tv(Money.fmt(e.cents, b.currency, a.rtl), 16, Theme.txt(), a.EN()), endLp());
+            startEnd(top, a.tv(e.title, 16, Theme.txt(), a.ST()),
+                    amount(Money.fmt(e.cents, b.currency, a.rtl), 16, Theme.txt(), Gravity.CENTER_VERTICAL), 10);
             c.addView(top, a.lp(-1, -2, 0));
             String payer = names.containsKey(e.payerId) ? names.get(e.payerId) : "";
             c.addView(a.tv(tr("دفعها") + " " + payer + " · " + splitText(e, people), 13, Theme.txt2(), a.ST()), gap(6));
@@ -513,8 +527,8 @@ final class BillUI {
         LinearLayout sum = card();
         LinearLayout tRow = new LinearLayout(a);
         tRow.setGravity(Gravity.CENTER_VERTICAL);
-        tRow.addView(a.tv(tr("المجموع"), 16, Theme.txt(), a.ST()), a.lp(0, -2, 1));
-        tRow.addView(a.tv(Money.fmt(tot.total, b.currency, a.rtl), 18, Theme.ACCENT, a.EN()), endLp());
+        startEnd(tRow, label(tr("المجموع"), 16, Theme.txt(), a.ST()),
+                amount(Money.fmt(tot.total, b.currency, a.rtl), 18, Theme.ACCENT, Gravity.CENTER_VERTICAL), 10);
         sum.addView(tRow, a.lp(-1, -2, 0));
         for (Model.Person p : people) {
             long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
@@ -522,14 +536,13 @@ final class BillUI {
             long bal = tot.balance.containsKey(p.id) ? tot.balance.get(p.id) : 0;
             LinearLayout r = new LinearLayout(a);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.addView(a.tv(p.name, 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
-            r.addView(paidShare(paid, owed, b.currency));
+            startEnd(r, a.tv(p.name, 15, Theme.txt(), a.ST()), paidShare(paid, owed, b.currency), 10);
             sum.addView(r, gap(10));
             LinearLayout r2 = new LinearLayout(a);
             r2.setGravity(Gravity.CENTER_VERTICAL);
-            r2.addView(label(tr("الرصيد"), 13, Theme.label(), a.ST()), a.lp(0, -2, 1));
-            r2.addView(amount(signed(bal, b.currency, a.rtl), 15,
-                    bal >= 0 ? Theme.ACCENT : Theme.DANGER, Gravity.CENTER_VERTICAL), endLp());
+            startEnd(r2, label(tr("الرصيد"), 13, Theme.label(), a.ST()),
+                    amount(signed(bal, b.currency, a.rtl), 15,
+                            bal >= 0 ? Theme.ACCENT : Theme.DANGER, Gravity.CENTER_VERTICAL), 10);
             sum.addView(r2, gap(2));
         }
         body.addView(sum, gap(8));
