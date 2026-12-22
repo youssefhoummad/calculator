@@ -125,15 +125,14 @@ final class Icons {
                 ln(c, ox, oy, s, .12f, .5f, .88f, .5f);
                 c.drawOval(r(ox, oy, s, .3f, .12f, .7f, .88f), P);
                 break;
-            case GEAR: { // settings
-                c.drawCircle(ox + s * .5f, oy + s * .5f, s * .18f, P);
-                for (int i = 0; i < 8; i++) {
-                    double a = Math.PI * i / 4.0;
-                    float c1 = (float) Math.cos(a), s1 = (float) Math.sin(a);
-                    ln(c, ox, oy, s, .5f + .3f * c1, .5f + .3f * s1, .5f + .43f * c1, .5f + .43f * s1);
-                }
+            case GEAR: // settings: three sliders
+                ln(c, ox, oy, s, .18f, .26f, .82f, .26f);
+                ln(c, ox, oy, s, .34f, .16f, .34f, .36f);
+                ln(c, ox, oy, s, .18f, .5f, .82f, .5f);
+                ln(c, ox, oy, s, .62f, .4f, .62f, .6f);
+                ln(c, ox, oy, s, .18f, .74f, .82f, .74f);
+                ln(c, ox, oy, s, .44f, .64f, .44f, .84f);
                 break;
-            }
             case ARCHIVE: // a box with its lid: archive
                 c.drawRoundRect(r(ox, oy, s, .16f, .1f, .84f, .26f), s * .05f, s * .05f, P);
                 c.drawRoundRect(r(ox, oy, s, .16f, .26f, .84f, .88f), s * .08f, s * .08f, P);
