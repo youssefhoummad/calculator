@@ -32,5 +32,17 @@ a, b = x(tabs[0]), x(tabs[1])
 if a is not None and b is not None:
     if lang == 'en' and not a < b: errs.append('tab order not LTR')
     if lang == 'ar' and not a > b: errs.append('tab order not RTL')
+LBL = {'copy': 'Copy', 'note': 'Add a note', 'del': 'Delete', 'sel': 'selected'}
+if lang == 'ar':
+    LBL = {'copy': '\u0646\u0633\u062e', 'note': '\u0625\u0636\u0627\u0641\u0629 \u0645\u0644\u0627\u062d\u0638\u0629',
+           'del': '\u062d\u0630\u0641', 'sel': '\u0645\u062d\u062f\u0651\u062f'}
+if expect == 'histmenu':
+    for k in ('copy', 'del'):
+        if LBL[k] not in all_text:
+            errs.append('history menu action missing: %s' % LBL[k])
+if expect == 'histselect' and LBL['sel'] not in all_text:
+    errs.append('selection bar not shown')
+if expect == 'histselect2' and ('2 ' + LBL['sel']) not in all_text:
+    errs.append('second entry not added to the selection')
 print('texts=%d' % len(texts), 'ERRORS: ' + '; '.join(errs) if errs else 'OK')
 sys.exit(1 if errs else 0)
