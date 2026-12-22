@@ -816,9 +816,12 @@ final class BillUI {
         LinearLayout r = new LinearLayout(a);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(0, a.dp(header ? 8 : 6), 0, a.dp(header ? 4 : 6));
-        for (int i = 0; i < cells.length; i++) {
+        int n = cells.length;
+        for (int k = 0; k < n; k++) {
+            // the first cell belongs at the start side, so in Arabic it is added last
+            int i = a.rtl ? n - 1 - k : k;
             boolean amount = i > 0;
-            int color = header ? Theme.label() : (i == cells.length - 1 && balanceColor != 0 ? balanceColor : Theme.txt());
+            int color = header ? Theme.label() : (i == n - 1 && balanceColor != 0 ? balanceColor : Theme.txt());
             TextView t = a.tv(cells[i], header ? 12 : 13, color, amount ? Gravity.CENTER : a.ST());
             t.setSingleLine(true);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
