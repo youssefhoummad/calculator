@@ -46,6 +46,13 @@ final class Strings {
         p("ملاحظة", "Note");
         p("حفظ", "Save");
         p("حذف الملاحظة", "Delete note");
+        p("نسخ", "Copy");
+        p("حذف", "Delete");
+        p("تم النسخ", "Copied");
+        p("تم الحذف", "Deleted");
+        p("محدّد", "selected");
+        p("حذف العنصر المحدد؟", "Delete the selected entry?");
+        p("حذف %d عناصر؟", "Delete %d entries?");
         p("لا يوجد سجل", "No history");
         p("اللغة", "Language");
         p("لغة النظام", "System language");

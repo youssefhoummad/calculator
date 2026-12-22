@@ -28,6 +28,28 @@ shot relaunch nowelcome
 shot sci nowelcome --es mode sci
 shot hist nowelcome --es mode hist
 shot histnote nowelcome --es mode histnote
+# history item actions: light tap opens the menu, long press starts multi-select
+adb shell am force-stop $P
+adb shell am start -W -n $P/.MainActivity --es lang $LANG_ --es mode hist >/dev/null
+sleep 3
+adb shell uiautomator dump /sdcard/h.xml >/dev/null; adb pull /sdcard/h.xml /tmp/h.xml >/dev/null
+read TX TY < <(python3 tools/ui_tap.py /tmp/h.xml 0)
+read X2 Y2 < <(python3 tools/ui_tap.py /tmp/h.xml 1)
+echo "entry1 $TX $TY entry2 $X2 $Y2"
+adb shell input tap $TX $TY; sleep 1
+adb exec-out screencap -p > shots/$NAME-hist-menu.png
+adb shell uiautomator dump /sdcard/hm.xml >/dev/null; adb pull /sdcard/hm.xml shots/$NAME-hist-menu.xml >/dev/null
+echo "== hist-menu"; python3 tools/ui_check.py shots/$NAME-hist-menu.xml $LANG_ $(W) histmenu || FAIL=1
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell input swipe $TX $TY $TX $TY 800; sleep 1
+adb exec-out screencap -p > shots/$NAME-hist-select.png
+adb shell uiautomator dump /sdcard/hs.xml >/dev/null; adb pull /sdcard/hs.xml shots/$NAME-hist-select.xml >/dev/null
+echo "== hist-select"; python3 tools/ui_check.py shots/$NAME-hist-select.xml $LANG_ $(W) histselect || FAIL=1
+adb shell input tap $X2 $Y2; sleep 1
+adb exec-out screencap -p > shots/$NAME-hist-select2.png
+adb shell uiautomator dump /sdcard/hs2.xml >/dev/null; adb pull /sdcard/hs2.xml shots/$NAME-hist-select2.xml >/dev/null
+echo "== hist-select2"; python3 tools/ui_check.py shots/$NAME-hist-select2.xml $LANG_ $(W) histselect2 || FAIL=1
+adb shell input keyevent KEYCODE_BACK; sleep 1
 shot conv nowelcome --es mode conv
 for c in 0 1 2 3 4 5 6 7 8 9 10 11 12; do shot cat-$c nowelcome --es mode conv --es cat $c; done
 # floating mini calculator: grant the overlay permission through appops (the runtime settings screen cannot be driven here)

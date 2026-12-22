@@ -10,6 +10,7 @@ final class Icons {
     static final int LENGTH = 10, MASS = 11, AREA = 12, TIME = 13, FINANCE = 14, DATA = 15, DATE = 16,
             DISCOUNT = 17, VOLUME = 18, NUMSYS = 19, SPEED = 20, TEMP = 21, BMI = 22, MALE = 23, FEMALE = 24;
     static final int UPDOWN = 6, CHEV = 7, FLOAT = 8;
+    static final int COPY = 25, NOTE = 26, CLOSE = 27;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -73,6 +74,32 @@ final class Icons {
             case CHEV:
                 ln(c, ox, oy, s, .65f, .15f, .3f, .5f);
                 ln(c, ox, oy, s, .3f, .5f, .65f, .85f);
+                break;
+            case COPY: {
+                Path p = new Path();
+                p.moveTo(ox + s * .62f, oy + s * .1f);
+                p.lineTo(ox + s * .24f, oy + s * .1f);
+                p.quadTo(ox + s * .1f, oy + s * .1f, ox + s * .1f, oy + s * .24f);
+                p.lineTo(ox + s * .1f, oy + s * .62f);
+                c.drawPath(p, P);
+                c.drawRoundRect(r(ox, oy, s, .38f, .38f, .9f, .9f), s * .1f, s * .1f, P);
+                break;
+            }
+            case NOTE: {
+                Path p = new Path();
+                p.moveTo(ox + s * .12f, oy + s * .88f);
+                p.lineTo(ox + s * .22f, oy + s * .6f);
+                p.lineTo(ox + s * .66f, oy + s * .14f);
+                p.lineTo(ox + s * .86f, oy + s * .34f);
+                p.lineTo(ox + s * .4f, oy + s * .8f);
+                p.close();
+                c.drawPath(p, P);
+                ln(c, ox, oy, s, .22f, .6f, .4f, .8f);
+                break;
+            }
+            case CLOSE:
+                ln(c, ox, oy, s, .22f, .22f, .78f, .78f);
+                ln(c, ox, oy, s, .78f, .22f, .22f, .78f);
                 break;
             default:
                 outline(c, t, ox, oy, s);

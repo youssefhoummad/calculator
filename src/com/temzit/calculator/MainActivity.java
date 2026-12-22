@@ -19,6 +19,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -172,6 +173,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (screen == 1 && histSelect) { histSelect = false; histSel.clear(); showHistory(); return; }
         if (screen == 9) finishWelcome();
         else if (screen != 0) { screen = 0; showMain(); } else super.onBackPressed();
     }
@@ -674,22 +676,124 @@ public class MainActivity extends Activity {
         return h;
     }
 
+    /** Selection mode on the history list: the entry timestamps ticked for a bulk delete. */
+    final java.util.LinkedHashSet<String> histSel = new java.util.LinkedHashSet<>();
+    boolean histSelect;
+    PopupWindow histMenu;
+
+    void closeHistMenu() {
+        if (histMenu != null) { histMenu.dismiss(); histMenu = null; }
+    }
+
+    /** The stored history text with the given entries (by timestamp) taken out. */
+    static String histWithout(String h, java.util.Set<String> drop) {
+        StringBuilder b = new StringBuilder();
+        for (String line : h.split("\n")) {
+            String[] f = line.split("\t");
+            if (f.length < 3 || drop.contains(f[0])) continue;
+            if (b.length() > 0) b.append('\n');
+            b.append(line);
+        }
+        return b.toString();
+    }
+
+    /** Delete entries and their notes, then show the list again. */
+    void deleteHistory(java.util.Set<String> keys) {
+        SharedPreferences.Editor ed = sp.edit();
+        String rest = histWithout(sp.getString("h", ""), keys);
+        if (rest.isEmpty()) ed.remove("h"); else ed.putString("h", rest);
+        for (String k : keys) ed.remove("note_" + k);
+        ed.apply();
+        histSel.clear();
+        histSelect = false;
+        showHistory();
+        Toast.makeText(this, tr("تم الحذف"), Toast.LENGTH_SHORT).show();
+    }
+
+    /** Tick or untick one entry while selecting. */
+    void toggleHist(String ts) {
+        if (!histSel.remove(ts)) histSel.add(ts);
+        if (histSel.isEmpty()) histSelect = false;
+        showHistory();
+    }
+
+    void confirmDeleteSelected() {
+        final int n = histSel.size();
+        if (n == 0) return;
+        String msg = n == 1 ? tr("حذف العنصر المحدد؟") : String.format(tr("حذف %d عناصر؟"), n);
+        new AlertDialog.Builder(this).setMessage(msg)
+                .setPositiveButton(tr("حذف"), (d, w) -> deleteHistory(new java.util.LinkedHashSet<>(histSel)))
+                .setNegativeButton(tr("إلغاء"), null).show();
+    }
+
+    /** One row of the history menu: icon at the start side, label after it. */
+    View menuRow(int icon, String label, int color, View.OnClickListener l) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        IconView ic = new IconView(this, icon, color, 21);
+        ic.setClickable(false);
+        TextView t = tv(label, 16, color, ST() | Gravity.CENTER_VERTICAL);
+        t.setPadding(dp(12), 0, dp(12), 0);
+        pair(row, ic, lp(dp(22), dp(22), 0), t, lp(0, dp(50), 1));
+        row.setOnClickListener(l);
+        return row;
+    }
+
+    /** Light tap on an entry: copy it, add a note to it, or delete it. */
+    void showHistMenu(View anchor, final String ts, final String expr, final String res, final String nkey) {
+        closeHistMenu();
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(8), dp(8), dp(8), dp(8));
+        card.setBackground(rr(Color.WHITE, 22, 0, 0));
+        card.addView(menuRow(Icons.COPY, "نسخ", 0xFF222222, v -> {
+            closeHistMenu();
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("r", Engine.fmtExpr(res)));
+            Toast.makeText(this, tr("تم النسخ"), Toast.LENGTH_SHORT).show();
+        }), lp(-1, -2, 0));
+        card.addView(menuRow(Icons.NOTE, "إضافة ملاحظة", 0xFF222222, v -> { closeHistMenu(); editNote(nkey); }), lp(-1, -2, 0));
+        card.addView(menuRow(Icons.TRASH, "حذف", 0xFFD23B2E, v -> {
+            closeHistMenu();
+            deleteHistory(java.util.Collections.singleton(ts));
+        }), lp(-1, -2, 0));
+        int w = dp(216);
+        histMenu = new PopupWindow(card, w, -2, true);
+        histMenu.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        histMenu.setOutsideTouchable(true);
+        histMenu.setElevation(dp(10));
+        histMenu.showAsDropDown(anchor, rtl ? anchor.getWidth() - w : 0, dp(2));
+    }
+
     void showHistory() {
         screen = 1;
+        closeHistMenu();
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(subHeader("السجل", Icons.BACK, Icons.TRASH, v -> {
-            new AlertDialog.Builder(this).setMessage(tr("مسح كل السجل؟"))
-                    .setPositiveButton(tr("مسح"), (d, w) -> {
-                        SharedPreferences.Editor ed = sp.edit().remove("h");
-                        for (String k : new ArrayList<>(sp.getAll().keySet())) if (k.startsWith("note_")) ed.remove(k);
-                        ed.apply(); showHistory(); })
-                    .setNegativeButton(tr("إلغاء"), null).show();
-        }));
+        if (histSelect) {
+            // selection bar: close at the start side, the count in the middle, delete at the end side
+            FrameLayout h = topBar("", false);
+            h.addView(iconBtn(Icons.CLOSE, 0xFF222222, ST(), v -> { histSelect = false; histSel.clear(); showHistory(); }));
+            TextView t = tv(histSel.size() + " " + tr("محدّد"), 19, Color.BLACK, Gravity.CENTER);
+            h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+            if (!histSel.isEmpty()) h.addView(iconBtn(Icons.TRASH, 0xFF222222, EN(), v -> confirmDeleteSelected()));
+            col.addView(h);
+        } else {
+            col.addView(subHeader("السجل", Icons.BACK, Icons.TRASH, v -> {
+                new AlertDialog.Builder(this).setMessage(tr("مسح كل السجل؟"))
+                        .setPositiveButton(tr("مسح"), (d, w) -> {
+                            SharedPreferences.Editor ed = sp.edit().remove("h");
+                            for (String k : new ArrayList<>(sp.getAll().keySet())) if (k.startsWith("note_")) ed.remove(k);
+                            ed.apply();
+                            histSelect = false; histSel.clear();
+                            showHistory(); })
+                        .setNegativeButton(tr("إلغاء"), null).show();
+            }));
+        }
         ScrollView sv = new ScrollView(this);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(27), dp(8), dp(27), dp(24));
+        list.setPadding(dp(17), dp(8), dp(17), dp(24));
         sv.addView(list);
         col.addView(sv, lp(-1, 0, 1));
         String h = sp.getString("h", "");
@@ -699,7 +803,6 @@ public class MainActivity extends Activity {
             list.addView(e, lp(-1, -2, 0));
         } else {
             String lastDay = "";
-            int count = 0;
             for (String line : h.split("\n")) {
                 String[] f = line.split("\t");
                 if (f.length < 3) continue;
@@ -725,6 +828,9 @@ public class MainActivity extends Activity {
                     lastDay = day;
                 }
                 final String expr = f[1], res = f[2];
+                final String tsKey = f[0];
+                final String nkey = "note_" + tsKey;
+                final boolean picked = histSel.contains(tsKey);
                 TextView it = tv("", 24, Color.BLACK, Gravity.RIGHT);
                 it.setTextDirection(View.TEXT_DIRECTION_LTR);
                 String a = Engine.fmtExpr(expr) + "= ";
@@ -732,55 +838,98 @@ public class MainActivity extends Activity {
                 sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF666666), 0, a.length(), 0);
                 it.setText(sb);
                 it.setPadding(0, dp(16), 0, dp(16));
-                it.setOnClickListener(v -> {
-                    ex.setLength(0);
-                    ex.append(res);
-                    done = true;
-                    topText = Engine.fmtExpr(expr) + "=";
-                    tab = 0;
-                    screen = 0;
-                    showMain();
-                });
-                final String nkey = "note_" + f[0];
                 String note = sp.getString(nkey, "");
-                LinearLayout cellBox = new LinearLayout(this);
-                cellBox.setOrientation(LinearLayout.VERTICAL);
-                cellBox.addView(it, lp(-1, -2, 0));
                 TextView nt = tv(note.isEmpty() ? "إضافة ملاحظة" : note, 15, note.isEmpty() ? OR : 0xFF555555, ST());
                 nt.setText(note.isEmpty() ? "+ " + tr("إضافة ملاحظة") : note);
                 nt.setPadding(0, 0, 0, dp(10));
                 nt.setMinHeight(dp(32));
-                nt.setOnClickListener(v -> editNote(nkey));
-                it.setOnLongClickListener(v -> { editNote(nkey); return true; });
+                // light tap: the menu; long press: select this entry and start multi-select
+                it.setOnClickListener(v -> { if (histSelect) toggleHist(tsKey); else showHistMenu(it, tsKey, expr, res, nkey); });
+                it.setOnLongClickListener(v -> {
+                    if (!histSelect) histSelect = true;
+                    histSel.add(tsKey);
+                    showHistory();
+                    return true;
+                });
+                nt.setOnClickListener(v -> { if (histSelect) toggleHist(tsKey); else editNote(nkey); });
+                nt.setOnLongClickListener(v -> {
+                    if (!histSelect) histSelect = true;
+                    histSel.add(tsKey);
+                    showHistory();
+                    return true;
+                });
+                LinearLayout cellBox = new LinearLayout(this);
+                cellBox.setOrientation(LinearLayout.VERTICAL);
+                cellBox.setPadding(dp(10), 0, dp(10), 0);
+                if (picked) cellBox.setBackground(rr(0xFFFFE6CF, 16, 0, 0));
+                cellBox.addView(it, lp(-1, -2, 0));
                 cellBox.addView(nt, lp(-1, -2, 0));
                 list.addView(cellBox, lp(-1, -2, 0));
-                count++;
             }
         }
         setScreen(col);
     }
 
+    /** Note editor: a centred card with rounded corners. */
     void editNote(String nkey) {
+        final Dialog dlg = new Dialog(this);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(rr(Color.WHITE, 28, 0, 0));
+        c.setPadding(dp(22), dp(20), dp(22), dp(18));
+        TextView title = tv("ملاحظة", 19, Color.BLACK, Gravity.CENTER);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(title, lp(-1, -2, 0));
         final android.widget.EditText et = new android.widget.EditText(this);
         et.setText(sp.getString(nkey, ""));
         et.setSelection(et.getText().length());
         et.setHint(tr("اكتب ملاحظتك"));
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        et.setTextColor(Color.BLACK);
+        et.setHintTextColor(0xFF9A9A9A);
+        et.setBackground(rr(0xFFF3F3F3, 16, 0, 0));
+        et.setPadding(dp(14), dp(12), dp(14), dp(12));
         et.setTextDirection(View.TEXT_DIRECTION_LOCALE);
-        et.setMinLines(2);
-        FrameLayout box = new FrameLayout(this);
-        box.setPadding(dp(20), dp(8), dp(20), 0);
-        box.addView(et);
-        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(tr("ملاحظة")).setView(box)
-                .setPositiveButton(tr("حفظ"), (d, w) -> {
-                    String t = et.getText().toString().trim().replace('\n', ' ');
-                    if (t.isEmpty()) sp.edit().remove(nkey).apply(); else sp.edit().putString(nkey, t).apply();
-                    showHistory();
-                })
-                .setNegativeButton(tr("إلغاء"), null);
-        if (!sp.getString(nkey, "").isEmpty())
-            b.setNeutralButton(tr("حذف الملاحظة"), (d, w) -> { sp.edit().remove(nkey).apply(); showHistory(); });
-        AlertDialog dlg = b.create();
-        dlg.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        et.setMinLines(3);
+        et.setGravity(Gravity.TOP | ST());
+        LinearLayout.LayoutParams ep = lp(-1, -2, 0);
+        ep.topMargin = dp(14);
+        c.addView(et, ep);
+        LinearLayout bt = new LinearLayout(this);
+        TextView save = tv("حفظ", 17, Color.WHITE, Gravity.CENTER);
+        save.setBackground(rr(OR, 24, 0, 0));
+        TextView cancel = tv("إلغاء", 17, Color.BLACK, Gravity.CENTER);
+        cancel.setBackground(rr(0xFFF0F0F0, 24, 0, 0));
+        save.setOnClickListener(v -> {
+            String t = et.getText().toString().trim().replace('\n', ' ');
+            if (t.isEmpty()) sp.edit().remove(nkey).apply(); else sp.edit().putString(nkey, t).apply();
+            dlg.dismiss();
+            showHistory();
+        });
+        cancel.setOnClickListener(v -> dlg.dismiss());
+        LinearLayout.LayoutParams b1 = lp(0, dp(50), 1), b2 = lp(0, dp(50), 1);
+        if (rtl) { b1.rightMargin = dp(6); b2.leftMargin = dp(6); bt.addView(save, b1); bt.addView(cancel, b2); }
+        else { b2.rightMargin = dp(6); b1.leftMargin = dp(6); bt.addView(cancel, b2); bt.addView(save, b1); }
+        LinearLayout.LayoutParams bp = lp(-1, -2, 0);
+        bp.topMargin = dp(16);
+        c.addView(bt, bp);
+        if (!sp.getString(nkey, "").isEmpty()) {
+            TextView del = tv("حذف الملاحظة", 15, 0xFFD23B2E, Gravity.CENTER);
+            del.setOnClickListener(v -> { sp.edit().remove(nkey).apply(); dlg.dismiss(); showHistory(); });
+            LinearLayout.LayoutParams dp2 = lp(-1, dp(44), 0);
+            dp2.topMargin = dp(6);
+            c.addView(del, dp2);
+        }
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(dp(24), dp(24), dp(24), dp(24));
+        wrap.addView(c, new FrameLayout.LayoutParams(-1, -2));
+        dlg.setContentView(wrap);
+        Window w = dlg.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        w.setLayout(-1, -2);
+        w.setGravity(Gravity.CENTER);
+        w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         dlg.show();
     }
 
