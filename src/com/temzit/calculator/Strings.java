@@ -60,6 +60,14 @@ final class Strings {
         p("لا توجد فواتير", "No bills yet");
         p("فاتورة جديدة", "New bill");
         p("حذف الفاتورة؟", "Delete this bill?");
+        p("أرشفة", "Archive");
+        p("إعادة التسمية", "Rename");
+        p("المؤرشفة", "Archived");
+        p("استعادة", "Restore");
+        p("اسم جديد", "New name");
+        p("تمت الأرشفة", "Archived");
+        p("تمت الاستعادة", "Restored");
+        p("لا توجد فواتير مؤرشفة", "No archived bills");
         p("المشاركون", "Participants");
         p("إضافة مشارك", "Add a participant");
         p("لا يوجد مشاركون", "No participants yet");

@@ -12,7 +12,7 @@ final class Icons {
     static final int UPDOWN = 6, CHEV = 7, FLOAT = 8;
     static final int COPY = 25, NOTE = 26, CLOSE = 27, PLUS = 28, USE = 29;
     static final int PEOPLE = 30, RECEIPT = 31, BARS = 32, SHIELD = 33;
-    static final int HISTORY = 34, GLOBE = 35, GEAR = 36;
+    static final int HISTORY = 34, GLOBE = 35, GEAR = 36, ARCHIVE = 37, RESTORE = 38;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -134,6 +134,16 @@ final class Icons {
                 }
                 break;
             }
+            case ARCHIVE: // a box with its lid: archive
+                c.drawRoundRect(r(ox, oy, s, .16f, .1f, .84f, .26f), s * .05f, s * .05f, P);
+                c.drawRoundRect(r(ox, oy, s, .16f, .26f, .84f, .88f), s * .08f, s * .08f, P);
+                ln(c, ox, oy, s, .38f, .42f, .62f, .42f);
+                break;
+            case RESTORE: // an arrow turning back: restore
+                c.drawArc(r(ox, oy, s, .16f, .16f, .84f, .84f), 300, 300, false, P);
+                ln(c, ox, oy, s, .5f, .06f, .5f, .32f);
+                ln(c, ox, oy, s, .5f, .06f, .28f, .22f);
+                break;
             case SHIELD: { // privacy
                 Path p = new Path();
                 p.moveTo(ox + s * .5f, oy + s * .1f);

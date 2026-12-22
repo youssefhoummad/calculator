@@ -173,6 +173,8 @@ public class MainActivity extends Activity {
         else if ("settings".equals(m)) openBills = 5;
         else if ("personsheet".equals(m)) openBills = 6;
         else if ("menu".equals(m)) openMenu = true;
+        else if ("billmenu".equals(m)) openBillMenu = true;
+        else if ("archived".equals(m)) openBills = 8;
         else if ("hist".equals(m) || "histnote".equals(m)) {
             openHist = m;
             if (sp.getString("h", "").isEmpty()) {   // sample entries so the screen can be checked on a fresh install
@@ -195,12 +197,18 @@ public class MainActivity extends Activity {
     View dotsBtn;
     boolean openMenu;
 
+    /** Test hooks: the first bill card, its bill, and whether to open its long-press menu. */
+    View firstCard;
+    Model.Bill firstBill;
+    boolean openBillMenu;
+
     /** Open a bill-splitter screen from an intent, with a sample bill on a fresh install so the screen can be checked. */
     void openBillsScreen(int which) {
         Bills db = Bills.get(this);
         if (db.bills().isEmpty()) seedBill(db);
         long id = db.bills().isEmpty() ? -1 : db.bills().get(0).id;
-        if (which == 1) showBills();
+        if (which == 8) { db.setArchived(id, true); showArchived(); }
+        else if (which == 1) showBills();
         else if (which == 2) showBill(id);
         else if (which == 3) showReport(id);
         else if (which == 4) { showBill(id); new BillUI(this).newExpense(id); }
@@ -237,6 +245,7 @@ public class MainActivity extends Activity {
         if (screen == 1 && histSelect) { histSelect = false; histSel.clear(); showHistory(); return; }
         if (screen == 6) { showMain(); return; }
         if (screen == 5) { showBill(billId); return; }
+        if (screen == 7) { showBills(); return; }
         if (screen == 4) { showBills(); return; }
         if (screen == 3) { showMain(); return; }
         if (screen == 9) finishWelcome();
@@ -271,6 +280,7 @@ public class MainActivity extends Activity {
         if (screen == 6) showSettings();
         else if (screen == 5) showReport(billId);
         else if (screen == 4) showBill(billId);
+        else if (screen == 7) showArchived();
         else if (screen == 3) showBills();
         else if (screen == 1) showHistory();
         else showMain();
@@ -314,6 +324,7 @@ public class MainActivity extends Activity {
     void confirm(String message, Runnable yes) { confirm(message, tr("حذف"), yes); }
 
     void showBills() { new BillUI(this).showBills(); }
+    void showArchived() { new BillUI(this).showArchived(); }
 
     void showBill(long id) { new BillUI(this).showBill(id); }
 
