@@ -53,6 +53,7 @@ NEED = {
     'person': ['\u0627\u0644\u0633\u0644\u0639\u0629', '\u0627\u0644\u062f\u0641\u0639'] if AR else ['Item', 'Payment'],
     'menu': ['\u0642\u0633\u0645 \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629', '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a'] if AR else ['Bill split', 'Settings'],
     'billmenu': ['\u0623\u0631\u0634\u0641\u0629', '\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0633\u0645\u064a\u0629', '\u062d\u0630\u0641'] if AR else ['Archive', 'Rename', 'Delete'],
+    'billbottom': ['\u0627\u0644\u062a\u0633\u0648\u064a\u0629', '\u0627\u0644\u062a\u0642\u0631\u064a\u0631'] if AR else ['Settlement', 'Report'],
     'archived': ['\u0627\u0644\u0645\u0624\u0631\u0634\u0641\u0629', '\u0627\u0633\u062a\u0639\u0627\u062f\u0629'] if AR else ['Archived', 'Restore'],
     'billsel2': ['\u0623\u0631\u0634\u0641\u0629', '\u062d\u0630\u0641'] if AR else ['Archive', 'Delete'],
 }
