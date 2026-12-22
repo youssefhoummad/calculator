@@ -82,11 +82,22 @@ final class BillUI {
     }
 
     /** A section title with its icon, and a «+» at the end side when the section can be added to. */
+    /** One of the supplied Tabler outline icons, tinted with the app's icon colour. */
+    private android.widget.ImageView tbIcon(int res, int color, float sizeDp) {
+        android.widget.ImageView v = new android.widget.ImageView(a);
+        v.setImageResource(res);
+        v.setColorFilter(color);
+        v.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        v.setClickable(false);
+        int px = a.dp((int) sizeDp);
+        v.setLayoutParams(a.lp(px, px, 0));
+        return v;
+    }
+
     private View sectionLabel(int icon, String label, View.OnClickListener addClick) {
         LinearLayout row = new LinearLayout(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        IconView ic = new IconView(a, icon, Theme.ACCENT, 20);
-        ic.setClickable(false);
+        View ic = tbIcon(icon, Theme.ACCENT, 20);
         TextView t = a.tv(label, 17, Theme.txt(), a.ST());
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setPadding(a.dp(8), 0, 0, 0);
@@ -410,7 +421,7 @@ final class BillUI {
         body.addView(meta, gap(10));
 
         // participants
-        body.addView(sectionLabel(Icons.PEOPLE, tr("المشاركون"), v -> addPerson(id)), gap(18));
+        body.addView(sectionLabel(R.drawable.ic_tb_users, tr("المشاركون"), v -> addPerson(id)), gap(18));
         if (people.isEmpty()) {
             body.addView(a.tv("لا يوجد مشاركون", 15, Theme.txt2(), a.ST()), gap(8));
         }
@@ -437,7 +448,7 @@ final class BillUI {
         }
 
         // expenses
-        body.addView(sectionLabel(Icons.RECEIPT, tr("المصاريف"), v -> editExpense(id, -1)), gap(18));
+        body.addView(sectionLabel(R.drawable.ic_tb_wallet, tr("المصاريف"), v -> editExpense(id, -1)), gap(18));
         if (exps.isEmpty()) body.addView(a.tv("لا توجد مصاريف", 15, Theme.txt2(), a.ST()), gap(8));
         for (final Model.Expense e : exps) {
             LinearLayout c = card();
@@ -455,7 +466,7 @@ final class BillUI {
         }
 
         // summary
-        body.addView(sectionLabel(Icons.BARS, tr("الملخص"), null), gap(18));
+        body.addView(sectionLabel(R.drawable.ic_tb_chart_bar, tr("الملخص"), null), gap(18));
         LinearLayout sum = card();
         LinearLayout tRow = new LinearLayout(a);
         tRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -482,7 +493,7 @@ final class BillUI {
         body.addView(sum, gap(8));
 
         // settlement
-        body.addView(sectionLabel(Icons.SWAP, tr("التسوية"), null), gap(18));
+        body.addView(sectionLabel(R.drawable.ic_tb_scale, tr("التسوية"), null), gap(18));
         LinearLayout set = card();
         if (tot.transfers.isEmpty()) set.addView(a.tv("الحساب متوازن", 15, Theme.txt2(), a.ST()));
         for (Split.Transfer t : tot.transfers) {
@@ -499,6 +510,9 @@ final class BillUI {
         final String report = reportFor(b, people, exps, tot);
         LinearLayout acts = new LinearLayout(a);
         TextView rep = pill(tr("التقرير"), false, v -> showReport(b.id));
+        rep.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_tb_receipt, 0, 0, 0);
+        rep.setCompoundDrawablePadding(a.dp(6));
+        rep.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(Theme.txt()));
         TextView share = pill(tr("مشاركة"), false, v -> share(report));
         TextView copy = pill(tr("نسخ التقرير"), false, v -> { copy(report); toast("تم نسخ التقرير"); });
         LinearLayout.LayoutParams p1 = a.lp(0, -2, 1), p2 = a.lp(0, -2, 1), p3 = a.lp(0, -2, 1);
