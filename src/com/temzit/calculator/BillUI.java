@@ -86,15 +86,20 @@ final class BillUI {
         row.setGravity(Gravity.CENTER_VERTICAL);
         IconView ic = new IconView(a, icon, Theme.ACCENT, 20);
         ic.setClickable(false);
-        row.addView(ic, a.lp(a.dp(22), a.dp(22), 0));
         TextView t = a.tv(label, 17, Theme.txt(), a.ST());
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setPadding(a.dp(8), 0, 0, 0);
-        row.addView(t, a.lp(0, -2, 1));
+        // the row lays out left to right, so in Arabic the icon goes in last to sit at the start side
         if (addClick != null) {
             IconView plus = new IconView(a, Icons.PLUS, Theme.ACCENT, 22);
             plus.setOnClickListener(addClick);
-            row.addView(plus, a.lp(a.dp(44), a.dp(44), 0));
+            if (a.rtl) row.addView(plus, a.lp(a.dp(44), a.dp(44), 0));
+            row.addView(t, a.lp(0, -2, 1));
+            row.addView(ic, a.lp(a.dp(22), a.dp(22), 0));
+            if (!a.rtl) row.addView(plus, a.lp(a.dp(44), a.dp(44), 0));
+        } else {
+            row.addView(t, a.lp(0, -2, 1));
+            row.addView(ic, a.lp(a.dp(22), a.dp(22), 0));
         }
         return row;
     }
@@ -803,11 +808,11 @@ final class BillUI {
         row.setPadding(0, a.dp(10), 0, a.dp(4));
         IconView ic = new IconView(a, icon, Theme.ACCENT, 16);
         ic.setClickable(false);
-        row.addView(ic, a.lp(a.dp(18), a.dp(18), 0));
         TextView t = a.tv(label, 14, Theme.txt(), a.ST());
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setPadding(a.dp(7), 0, 0, 0);
         row.addView(t, a.lp(0, -2, 1));
+        row.addView(ic, a.lp(a.dp(18), a.dp(18), 0));
         return row;
     }
 
