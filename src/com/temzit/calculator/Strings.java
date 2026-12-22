@@ -109,6 +109,9 @@ final class Strings {
         p("إضافة", "Add");
         p("اسم المشارك", "Participant name");
         p("السلعة", "Item");
+        p("من دفع", "Paid by");
+        p("الاسم", "Name");
+        p("حاسبة · قسم الفاتورة", "Calculator · Bill split");
         p("الدفع", "Payment");
         p("تعديل المشارك", "Edit participant");
         p("الإعدادات", "Settings");

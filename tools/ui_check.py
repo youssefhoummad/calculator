@@ -57,9 +57,9 @@ if expect == 'bill':
     if re.search(zero, all_text):
         errs.append('a share is zero on the bill screen (the shares were not stored)')
 if expect == 'report':
-    pay = '\u064a\u062f\u0641\u0639 \u0644\u0640' if AR else 'pays'
-    if pay not in all_text:
-        errs.append('the report has no settlement line')
+    settled = '\u0627\u0644\u062d\u0633\u0627\u0628 \u0645\u062a\u0648\u0627\u0632\u0646' if AR else 'All settled'
+    if '\u2190' not in all_text and settled not in all_text:
+        errs.append('the report has no settlement rows')
 for want in NEED.get(expect, []):
     if want not in all_text:
         errs.append('missing text on the %s screen: %s' % (expect, want))

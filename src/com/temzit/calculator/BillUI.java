@@ -361,7 +361,7 @@ final class BillUI {
         for (Split.Transfer t : tot.transfers)
             tr2.add(new String[]{names.containsKey(t.fromId) ? names.get(t.fromId) : "",
                     names.containsKey(t.toId) ? names.get(t.toId) : "", Money.fmt(t.cents, b.currency, a.rtl)});
-        return Report.build(b.name, b.currency, tot.total, exps.size(), er, pr, tr2, a.rtl);
+        return Report.build(b.name, dateOf(b.createdAt), b.currency, tot.total, exps.size(), er, pr, tr2, a.rtl);
     }
 
     // ---------- dialogs ----------
@@ -760,7 +760,8 @@ final class BillUI {
         if (b == null) { showBills(); return; }
         final List<Model.Person> people = db.people(billId);
         final List<Model.Expense> exps = db.expenses(billId);
-        final String text = reportFor(b, people, exps, Split.totals(people, exps));
+        final Split.Totals tot = Split.totals(people, exps);
+        final String text = reportFor(b, people, exps, tot);
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         FrameLayout h = a.topBar(tr("التقرير"), false);
@@ -774,12 +775,7 @@ final class BillUI {
         body.setPadding(a.dp(17), 0, a.dp(17), a.dp(24));
         sv.addView(body);
         col.addView(sv, a.lp(-1, 0, 1));
-        LinearLayout c = card();
-        TextView tv2 = a.tv(text, 14, Theme.txt(), a.ST());
-        tv2.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-        tv2.setLineSpacing(0, 1.35f);
-        c.addView(tv2, a.lp(-1, -2, 0));
-        body.addView(c, a.lp(-1, -2, 0));
+        body.addView(invoice(b, people, exps, tot), a.lp(-1, -2, 0));
         LinearLayout acts = new LinearLayout(a);
         acts.addView(pill(tr("مشاركة"), true, v -> share(text)), a.lp(0, -2, 1));
         TextView cp = pill(tr("نسخ التقرير"), false, v -> { copy(text); toast("تم نسخ التقرير"); });
@@ -788,6 +784,118 @@ final class BillUI {
         acts.addView(cp, p2);
         body.addView(acts, gap(16));
         a.setScreen(col);
+    }
+
+    private View divider() {
+        View v = new View(a);
+        v.setBackgroundColor(Theme.line());
+        LinearLayout.LayoutParams p = a.lp(-1, a.dp(1), 0);
+        p.topMargin = a.dp(10);
+        p.bottomMargin = a.dp(6);
+        v.setLayoutParams(p);
+        return v;
+    }
+
+    /** A section line inside the invoice: its icon and a small title. */
+    private View invoiceSection(int icon, String label) {
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, a.dp(10), 0, a.dp(4));
+        IconView ic = new IconView(a, icon, Theme.ACCENT, 16);
+        ic.setClickable(false);
+        row.addView(ic, a.lp(a.dp(18), a.dp(18), 0));
+        TextView t = a.tv(label, 14, Theme.txt(), a.ST());
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(a.dp(7), 0, 0, 0);
+        row.addView(t, a.lp(0, -2, 1));
+        return row;
+    }
+
+    /** One line of the invoice table: cells never wrap, so a number cannot break across lines. */
+    private View invoiceRow(String[] cells, float[] weights, boolean header, int balanceColor) {
+        LinearLayout r = new LinearLayout(a);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, a.dp(header ? 8 : 6), 0, a.dp(header ? 4 : 6));
+        for (int i = 0; i < cells.length; i++) {
+            boolean amount = i > 0;
+            int color = header ? Theme.label() : (i == cells.length - 1 && balanceColor != 0 ? balanceColor : Theme.txt());
+            TextView t = a.tv(cells[i], header ? 12 : 13, color, amount ? Gravity.CENTER : a.ST());
+            t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            r.addView(t, a.lp(0, -2, weights[i]));
+        }
+        return r;
+    }
+
+    /** The bill as a proper invoice: head, expenses table, contributions table, settlement. */
+    private View invoice(Model.Bill b, List<Model.Person> people, List<Model.Expense> exps, Split.Totals tot) {
+        LinearLayout card = card();
+        card.setPadding(a.dp(18), a.dp(18), a.dp(18), a.dp(16));
+        TextView t1 = a.tv("فاتورة", 22, Theme.txt(), Gravity.CENTER);
+        t1.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(t1, a.lp(-1, -2, 0));
+        TextView t2 = a.tv(b.name, 16, Theme.txt2(), Gravity.CENTER);
+        card.addView(t2, gap(4));
+        TextView t3 = a.tv(dateOf(b.createdAt) + " · " + Money.name(b.currency, a.rtl) + " (" + b.currency + ")",
+                12, Theme.label(), Gravity.CENTER);
+        card.addView(t3, gap(4));
+        card.addView(divider());
+
+        Map<Long, String> names = new LinkedHashMap<>();
+        for (Model.Person p : people) names.put(p.id, p.name);
+
+        card.addView(invoiceSection(Icons.RECEIPT, tr("المصاريف")));
+        card.addView(invoiceRow(new String[]{tr("العنوان"), tr("المبلغ"), tr("من دفع")},
+                new float[]{3f, 2f, 2f}, true, 0));
+        if (exps.isEmpty()) card.addView(invoiceRow(new String[]{tr("لا توجد مصاريف"), "", ""}, new float[]{3f, 2f, 2f}, false, 0));
+        for (Model.Expense e : exps) {
+            card.addView(invoiceRow(new String[]{e.title, Report.iso(Money.fmt(e.cents, b.currency, a.rtl)),
+                    names.containsKey(e.payerId) ? names.get(e.payerId) : ""}, new float[]{3f, 2f, 2f}, false, 0));
+            TextView sp = a.tv(splitText(e, people), 11.5f, Theme.label(), a.ST());
+            sp.setPadding(0, 0, 0, a.dp(4));
+            card.addView(sp, a.lp(-1, -2, 0));
+        }
+        card.addView(invoiceRow(new String[]{tr("المجموع"), Report.iso(Money.fmt(tot.total, b.currency, a.rtl)), ""},
+                new float[]{3f, 2f, 2f}, false, Theme.ACCENT));
+        card.addView(divider());
+
+        card.addView(invoiceSection(Icons.PEOPLE, tr("المساهمات")));
+        card.addView(invoiceRow(new String[]{tr("الاسم"), tr("دفع"), tr("حصته"), tr("الرصيد")},
+                new float[]{2.4f, 2f, 2f, 2f}, true, 0));
+        for (Model.Person p : people) {
+            long paid = tot.paid.containsKey(p.id) ? tot.paid.get(p.id) : 0;
+            long owed = tot.owed.containsKey(p.id) ? tot.owed.get(p.id) : 0;
+            long bal = tot.balance.containsKey(p.id) ? tot.balance.get(p.id) : 0;
+            card.addView(invoiceRow(new String[]{p.name, Report.iso(Money.fmt(paid, b.currency, a.rtl)),
+                            Report.iso(Money.fmt(owed, b.currency, a.rtl)), Report.iso(signed(bal, b.currency, a.rtl))},
+                    new float[]{2.4f, 2f, 2f, 2f}, false, bal >= 0 ? Theme.ACCENT : Theme.DANGER));
+            if (!p.item.isEmpty() || !p.paid.isEmpty()) {
+                StringBuilder extra = new StringBuilder();
+                if (!p.item.isEmpty()) extra.append(tr("السلعة")).append(": ").append(p.item);
+                if (!p.paid.isEmpty()) {
+                    if (extra.length() > 0) extra.append(" · ");
+                    extra.append(tr("الدفع")).append(": ").append(p.paid);
+                }
+                TextView ex = a.tv(extra.toString(), 11.5f, Theme.label(), a.ST());
+                ex.setPadding(0, 0, 0, a.dp(4));
+                card.addView(ex, a.lp(-1, -2, 0));
+            }
+        }
+        card.addView(divider());
+
+        card.addView(invoiceSection(Icons.SWAP, tr("التسوية")));
+        if (tot.transfers.isEmpty())
+            card.addView(invoiceRow(new String[]{tr("الحساب متوازن"), "", ""}, new float[]{3f, 2f, 2f}, false, 0));
+        for (Split.Transfer tr2 : tot.transfers) {
+            String from = names.containsKey(tr2.fromId) ? names.get(tr2.fromId) : "";
+            String to = names.containsKey(tr2.toId) ? names.get(tr2.toId) : "";
+            card.addView(invoiceRow(new String[]{from + " ← " + to, Report.iso(Money.fmt(tr2.cents, b.currency, a.rtl)), ""},
+                    new float[]{3f, 2f, 2f}, false, Theme.ACCENT));
+        }
+        card.addView(divider());
+        TextView foot = a.tv("حاسبة · قسم الفاتورة", 11, Theme.label(), Gravity.CENTER);
+        card.addView(foot, a.lp(-1, -2, 0));
+        return card;
     }
 
     private void share(String text) {

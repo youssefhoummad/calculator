@@ -165,20 +165,23 @@ public class Tests {
         pr.add(new String[]{"A", "300.00", "100.00", "+200.00", "Item: coffee \u00b7 Payment: cash"});
         List<String[]> trr = new ArrayList<>();
         trr.add(new String[]{"B", "A", "100.00"});
-        String rep = Report.build("Trip", "MAD", 30000, 1, er, pr, trr, false);
+        String rep = Report.build("Trip", "2026/12/22", "MAD", 30000, 1, er, pr, trr, false);
         ok("report has the bill name", rep.contains("Trip"));
         ok("report has the payer", rep.contains("A"));
         ok("report has the amount", rep.contains("300.00"));
         ok("report has the payment", rep.contains("pays"));
         ok("report English only", !Strings.hasArabic(rep));
         ok("report carries the optional participant text", rep.contains("Item: coffee") && rep.contains("Payment: cash"));
-        ok("report without the optional text", !Report.build("T", "MAD", 0, 0, new ArrayList<String[]>(),
+        ok("report without the optional text", !Report.build("T", "2026/12/22", "MAD", 0, 0, new ArrayList<String[]>(),
                 java.util.Collections.singletonList(new String[]{"A", "1.00", "1.00", "0.00"}),
                 new ArrayList<String[]>(), false).contains("null"));
-        String repAr = Report.build("رحلة", "MAD", 30000, 1, er, pr, trr, true);
+        String repAr = Report.build("رحلة", "2026/12/22", "MAD", 30000, 1, er, pr, trr, true);
         ok("report Arabic", Strings.hasArabic(repAr));
+        ok("report carries the date", rep.contains("2026/12/22"));
+        ok("report puts the expense title on its own line", rep.contains("1) dinner\n"));
+        ok("report isolates the amounts", rep.contains("\u2066") && rep.contains("\u2069"));
         ok("report Arabic currency", repAr.contains("د.م."));
-        ok("report empty transfers", Report.build("T", "MAD", 0, 0, new ArrayList<String[]>(),
+        ok("report empty transfers", Report.build("T", "2026/12/22", "MAD", 0, 0, new ArrayList<String[]>(),
                 new ArrayList<String[]>(), new ArrayList<String[]>(), false).contains("All settled"));
     }
 
