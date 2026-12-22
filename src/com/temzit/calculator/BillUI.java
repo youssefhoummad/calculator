@@ -1043,13 +1043,23 @@ final class BillUI {
         sv.addView(body);
         col.addView(sv, a.lp(-1, 0, 1));
         body.addView(invoice(b, people, exps, tot), a.lp(-1, -2, 0));
+        // the actions are a fixed footer, clear of the navigation bar, so they are never cut off by the page
         LinearLayout acts = new LinearLayout(a);
-        acts.addView(pill(tr("مشاركة"), true, v -> share(text)), a.lp(0, -2, 1));
+        acts.setGravity(Gravity.CENTER_VERTICAL);
+        acts.setPadding(a.dp(17), a.dp(10), a.dp(17), a.dp(12) + a.navInset());
+        TextView sh = pill(tr("مشاركة"), true, v -> share(text));
         TextView cp = pill(tr("نسخ التقرير"), false, v -> { copy(text); toast("تم نسخ التقرير"); });
+        sh.setTextSize(14);
+        cp.setTextSize(14);
+        sh.setPadding(a.dp(8), a.dp(9), a.dp(8), a.dp(9));
+        cp.setPadding(a.dp(8), a.dp(9), a.dp(8), a.dp(9));
+        sh.setSingleLine(true);
+        cp.setSingleLine(true);
+        acts.addView(sh, a.lp(0, -2, 1));
         LinearLayout.LayoutParams p2 = a.lp(0, -2, 1);
         p2.leftMargin = a.dp(8);
         acts.addView(cp, p2);
-        body.addView(acts, gap(16));
+        col.addView(acts, a.lp(-1, -2, 0));
         a.setScreen(col);
     }
 
