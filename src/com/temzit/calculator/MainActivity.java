@@ -37,7 +37,7 @@ import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    static final int BG = 0xFFF8F8F8, OR = 0xFFFF8719, GR = 0xFF8E8E93, DATEC = 0xFF9A9AB8;
+    static final int OR = 0xFFFF8719;
 
     FrameLayout root;
     SharedPreferences sp;
@@ -66,6 +66,8 @@ public class MainActivity extends Activity {
         Configuration c = new Configuration(b.getResources().getConfiguration());
         String sysLang = c.getLocales().get(0).getLanguage();
         rtl = resolveArabic(b.getSharedPreferences("calc", MODE_PRIVATE).getString("lang", "system"), sysLang);
+        boolean sysDark = (c.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        Theme.dark = resolveDark(b.getSharedPreferences("calc", MODE_PRIVATE).getString("theme", "auto"), sysDark);
         c.setLocale(Locale.US);
         super.attachBaseContext(b.createConfigurationContext(c));
     }
@@ -99,11 +101,11 @@ public class MainActivity extends Activity {
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         sci = sp.getBoolean("sci", false);
         deg = sp.getBoolean("deg", true);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(Theme.bg());
+        getWindow().setNavigationBarColor(Theme.bg());
+        applyBars();
         root = new FrameLayout(this);
-        root.setBackgroundColor(BG);
+        root.setBackgroundColor(Theme.bg());
         setContentView(root);
         if (s != null) {
             tab = s.getInt("tab", 0);
@@ -127,6 +129,12 @@ public class MainActivity extends Activity {
             int ci = Integer.parseInt(openCat);
             if (ci < cats.length) showCategory(cats[ci].name);
         }
+        if (openBills > 0) {
+            int which = openBills;
+            openBills = 0;
+            openBillsScreen(which);
+            return;
+        }
         if (openHist != null) {
             showHistory();
             if (openHist.equals("histnote")) {
@@ -144,9 +152,20 @@ public class MainActivity extends Activity {
             sp.edit().putString("lang", lg).apply();
             rtl = resolveArabic(lg, Locale.getDefault().getLanguage());
         }
+        String th = in.getStringExtra("theme");
+        if ("dark".equals(th) || "light".equals(th)) {
+            sp.edit().putString("theme", th).apply();
+            Theme.dark = resolveDark(th, (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
+            applyBars();
+        }
         String m = in.getStringExtra("mode");
         if ("sci".equals(m)) { tab = 0; sci = true; sp.edit().putBoolean("sci", true).apply(); }
         else if ("conv".equals(m)) tab = 1;
+        else if ("bills".equals(m)) openBills = 1;
+        else if ("bill".equals(m)) openBills = 2;
+        else if ("report".equals(m)) openBills = 3;
+        else if ("billsheet".equals(m)) openBills = 4;
+        else if ("settings".equals(m)) openBills = 5;
         else if ("hist".equals(m) || "histnote".equals(m)) {
             openHist = m;
             if (sp.getString("h", "").isEmpty()) {   // sample entries so the screen can be checked on a fresh install
@@ -158,6 +177,36 @@ public class MainActivity extends Activity {
     }
 
     String openHist;
+
+    /** The bill the detail and report screens are showing. */
+    long billId;
+
+    /** Test hook: 1 list, 2 detail, 3 report, 4 expense sheet, 5 settings. */
+    int openBills;
+
+    /** Open a bill-splitter screen from an intent, with a sample bill on a fresh install so the screen can be checked. */
+    void openBillsScreen(int which) {
+        Bills db = Bills.get(this);
+        if (db.bills().isEmpty()) seedBill(db);
+        long id = db.bills().isEmpty() ? -1 : db.bills().get(0).id;
+        if (which == 1) showBills();
+        else if (which == 2) showBill(id);
+        else if (which == 3) showReport(id);
+        else if (which == 4) { showBill(id); new BillUI(this).newExpense(id); }
+        else showSettings();
+    }
+
+    private void seedBill(Bills db) {
+        long id = db.addBill(tr("رحلة"), "MAD");
+        long a1 = db.addPerson(id, tr("يوسف"));
+        long a2 = db.addPerson(id, tr("سارة"));
+        long a3 = db.addPerson(id, tr("أمين"));
+        db.saveExpense(new Model.Expense(0, id, tr("عشاء"), 30000, a1, Split.EQUAL, 0));
+        db.saveExpense(new Model.Expense(0, id, tr("سيارة أجرة"), 12000, a2, Split.EQUAL, 1));
+        Model.Expense museum = new Model.Expense(0, id, tr("متحف"), 9000, a3, Split.EXCLUDE, 2);
+        museum.excluded.add(a2);
+        db.saveExpense(museum);
+    }
 
     @Override protected void onNewIntent(android.content.Intent in) {
         super.onNewIntent(in);
@@ -174,12 +223,91 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (screen == 1 && histSelect) { histSelect = false; histSel.clear(); showHistory(); return; }
+        if (screen == 6) { showMain(); return; }
+        if (screen == 5) { showBill(billId); return; }
+        if (screen == 4) { showBills(); return; }
+        if (screen == 3) { showMain(); return; }
         if (screen == 9) finishWelcome();
         else if (screen != 0) { screen = 0; showMain(); } else super.onBackPressed();
     }
 
     // ---------- helpers ----------
     int dp(float v) { return Math.round(v * dn); }
+
+    /** Resolve the appearance setting: "light", "dark", or "auto" (follow the phone's day/night setting). */
+    static boolean resolveDark(String pref, boolean systemDark) {
+        if ("dark".equals(pref)) return true;
+        if ("light".equals(pref)) return false;
+        return systemDark;
+    }
+
+    /** Status and navigation bars take the page colour, with dark or light icons to match. */
+    void applyBars() {
+        getWindow().setStatusBarColor(Theme.bg());
+        getWindow().setNavigationBarColor(Theme.bg());
+        getWindow().getDecorView().setSystemUiVisibility(Theme.dark ? 0
+                : (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
+    }
+
+    /** Save the appearance choice and repaint the screen that is showing. */
+    void applyThemePref(String pref) {
+        sp.edit().putString("theme", pref).apply();
+        boolean sysDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        Theme.dark = resolveDark(pref, sysDark);
+        applyBars();
+        root.setBackgroundColor(Theme.bg());
+        if (screen == 6) showSettings();
+        else if (screen == 5) showReport(billId);
+        else if (screen == 4) showBill(billId);
+        else if (screen == 3) showBills();
+        else if (screen == 1) showHistory();
+        else showMain();
+    }
+
+    /** A small rounded yes/no card; the destructive choice is red. */
+    void confirm(String message, String positive, final Runnable yes) {
+        final Dialog dlg = new Dialog(this);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(rr(Theme.card(), 26, 0, 0));
+        c.setPadding(dp(20), dp(20), dp(20), dp(16));
+        TextView m = tv(message, 16, Theme.txt(), Gravity.CENTER);
+        m.setLineSpacing(0, 1.3f);
+        c.addView(m, lp(-1, -2, 0));
+        LinearLayout bt = new LinearLayout(this);
+        TextView no = tv("إلغاء", 16, Theme.txt(), Gravity.CENTER);
+        no.setBackground(rr(Theme.chip(), 22, 0, 0));
+        no.setOnClickListener(v -> dlg.dismiss());
+        TextView ok = tv(positive, 16, Color.WHITE, Gravity.CENTER);
+        ok.setBackground(rr(Theme.DANGER, 22, 0, 0));
+        ok.setOnClickListener(v -> { dlg.dismiss(); yes.run(); });
+        LinearLayout.LayoutParams p1 = lp(0, dp(48), 1), p2 = lp(0, dp(48), 1);
+        if (rtl) { p1.rightMargin = dp(6); p2.leftMargin = dp(6); bt.addView(ok, p1); bt.addView(no, p2); }
+        else { p2.rightMargin = dp(6); p1.leftMargin = dp(6); bt.addView(no, p2); bt.addView(ok, p1); }
+        LinearLayout.LayoutParams bp = lp(-1, -2, 0);
+        bp.topMargin = dp(18);
+        c.addView(bt, bp);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(dp(28), dp(24), dp(28), dp(24));
+        wrap.addView(c, new FrameLayout.LayoutParams(-1, -2));
+        dlg.setContentView(wrap);
+        Window w = dlg.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        w.setLayout(-1, -2);
+        w.setGravity(Gravity.CENTER);
+        dlg.show();
+    }
+
+    void confirm(String message, Runnable yes) { confirm(message, tr("حذف"), yes); }
+
+    void showBills() { new BillUI(this).showBills(); }
+
+    void showBill(long id) { new BillUI(this).showBill(id); }
+
+    void showReport(long id) { new BillUI(this).showReport(id); }
+
+    void showSettings() { new BillUI(this).showSettings(); }
 
     GradientDrawable rr(int color, float rad, int stroke, float strokeDp) {
         GradientDrawable g = new GradientDrawable();
@@ -235,13 +363,13 @@ public class MainActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         FrameLayout h = topBar("", true);
-        h.addView(iconBtn(Icons.DOTS, 0xFF222222, EN(), v -> showMenu(v)));
-        h.addView(iconBtn(Icons.FLOAT, 0xFF222222, ST(), v -> startFloating()));
+        h.addView(iconBtn(Icons.DOTS, Theme.icon(), EN(), v -> showMenu(v)));
+        h.addView(iconBtn(Icons.FLOAT, Theme.icon(), ST(), v -> startFloating()));
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setLayoutParams(new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        TextView t1 = tv("المحول", tab == 1 ? 24 : 21, tab == 1 ? Color.BLACK : 0xFF8A8A8A, Gravity.CENTER);
-        TextView t0 = tv("الحاسبة", tab == 0 ? 24 : 21, tab == 0 ? Color.BLACK : 0xFF8A8A8A, Gravity.CENTER);
+        TextView t1 = tv("المحول", tab == 1 ? 24 : 21, tab == 1 ? Theme.txt() : Theme.txt2(), Gravity.CENTER);
+        TextView t0 = tv("الحاسبة", tab == 0 ? 24 : 21, tab == 0 ? Theme.txt() : Theme.txt2(), Gravity.CENTER);
         t1.setPadding(dp(16), dp(10), dp(16), dp(10));
         t0.setPadding(dp(16), dp(10), dp(16), dp(10));
         t1.setOnClickListener(v -> { tab = 1; showMain(); });
@@ -256,12 +384,16 @@ public class MainActivity extends Activity {
 
     void showMenu(View anchor) {
         PopupMenu m = new PopupMenu(this, anchor);
-        m.getMenu().add(0, 1, 0, tr("السجل"));
-        if (tab == 0) m.getMenu().add(0, 2, 1, tr("نسخ النتيجة"));
-        m.getMenu().add(0, 3, 2, tr("اللغة"));
+        m.getMenu().add(0, 4, 0, tr("قسم الفاتورة"));
+        m.getMenu().add(0, 1, 1, tr("السجل"));
+        if (tab == 0) m.getMenu().add(0, 2, 2, tr("نسخ النتيجة"));
+        m.getMenu().add(0, 3, 3, tr("اللغة"));
+        m.getMenu().add(0, 5, 4, tr("الإعدادات"));
         m.setOnMenuItemClickListener(i -> {
             if (i.getItemId() == 1) showHistory();
             else if (i.getItemId() == 3) chooseLanguage();
+            else if (i.getItemId() == 4) showBills();
+            else if (i.getItemId() == 5) showSettings();
             else {
                 String r = err != null ? "" : ex.toString();
                 ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
@@ -289,7 +421,7 @@ public class MainActivity extends Activity {
         col.setPadding(dp(24), dp(16), dp(24), dp(24));
         final boolean last = page == WELCOME.length - 1;
         // Skip at the end side
-        TextView skip = tv("تخطي", 16, 0xFF8A8A8A, Gravity.CENTER);
+        TextView skip = tv("تخطي", 16, Theme.txt2(), Gravity.CENTER);
         skip.setPadding(dp(16), dp(12), dp(16), dp(12));
         skip.setVisibility(last ? View.INVISIBLE : View.VISIBLE);
         skip.setOnClickListener(v -> finishWelcome());
@@ -302,17 +434,17 @@ public class MainActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setGravity(Gravity.CENTER);
         FrameLayout tile = new FrameLayout(this);
-        tile.setBackground(rr(0xFFFFE6CF, 40, 0, 0));
+        tile.setBackground(rr(Theme.soft(), 40, 0, 0));
         IconView ic = new IconView(this, WELCOME_ICON[page], 0xFFFF8719, 84);
         tile.addView(ic, new FrameLayout.LayoutParams(dp(160), dp(160), Gravity.CENTER));
         ic.setClickable(false);
         body.addView(tile, lp(dp(160), dp(160), 0));
-        TextView t = tv(WELCOME[page][0], 28, Color.BLACK, Gravity.CENTER);
+        TextView t = tv(WELCOME[page][0], 28, Theme.txt(), Gravity.CENTER);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         LinearLayout.LayoutParams tp = lp(-1, -2, 0);
         tp.topMargin = dp(40);
         body.addView(t, tp);
-        TextView b = tv(WELCOME[page][1], 17, 0xFF666666, Gravity.CENTER);
+        TextView b = tv(WELCOME[page][1], 17, Theme.txt2(), Gravity.CENTER);
         b.setLineSpacing(0, 1.25f);
         LinearLayout.LayoutParams bp = lp(-1, -2, 0);
         bp.topMargin = dp(16);
@@ -410,11 +542,11 @@ public class MainActivity extends Activity {
         disp.setOrientation(LinearLayout.VERTICAL);
         disp.setGravity(Gravity.BOTTOM);
         disp.setPadding(dp(27), 0, dp(27), dp(18));
-        tvTop = tv("", 24, GR, Gravity.RIGHT);
+        tvTop = tv("", 24, Theme.txt2(), Gravity.RIGHT);
         tvTop.setTextDirection(View.TEXT_DIRECTION_LTR);
         tvTop.setMaxLines(1);
         tvTop.setAutoSizeTextTypeUniformWithConfiguration(14, 26, 2, TypedValue.COMPLEX_UNIT_SP);
-        tvMain = tv("0", 56, Color.BLACK, Gravity.RIGHT);
+        tvMain = tv("0", 56, Theme.txt(), Gravity.RIGHT);
         tvMain.setTextDirection(View.TEXT_DIRECTION_LTR);
         tvMain.setMaxLines(1);
         tvMain.setAutoSizeTextTypeUniformWithConfiguration(28, 58, 2, TypedValue.COMPLEX_UNIT_SP);
@@ -669,10 +801,10 @@ public class MainActivity extends Activity {
 
     View subHeader(String title, int right, int left, View.OnClickListener lc) {
         FrameLayout h = topBar(title, false);
-        h.addView(iconBtn(Icons.BACK, 0xFF222222, ST(), v -> { screen = 0; showMain(); }));
-        TextView t = tv(title, 22, Color.BLACK, Gravity.CENTER);
+        h.addView(iconBtn(Icons.BACK, Theme.icon(), ST(), v -> { screen = 0; showMain(); }));
+        TextView t = tv(title, 22, Theme.txt(), Gravity.CENTER);
         h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        if (left >= 0) h.addView(iconBtn(left, 0xFF222222, EN(), lc));
+        if (left >= 0) h.addView(iconBtn(left, Theme.icon(), EN(), lc));
         return h;
     }
 
@@ -721,9 +853,7 @@ public class MainActivity extends Activity {
         final int n = histSel.size();
         if (n == 0) return;
         String msg = n == 1 ? tr("حذف العنصر المحدد؟") : String.format(tr("حذف %d عناصر؟"), n);
-        new AlertDialog.Builder(this).setMessage(msg)
-                .setPositiveButton(tr("حذف"), (d, w) -> deleteHistory(new java.util.LinkedHashSet<>(histSel)))
-                .setNegativeButton(tr("إلغاء"), null).show();
+        confirm(msg, () -> deleteHistory(new java.util.LinkedHashSet<>(histSel)));
     }
 
     /** One row of the history menu: icon at the start side, label after it. */
@@ -745,15 +875,15 @@ public class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(8), dp(8), dp(8), dp(8));
-        card.setBackground(rr(Color.WHITE, 22, 0, 0));
-        card.addView(menuRow(Icons.COPY, "نسخ", 0xFF222222, v -> {
+        card.setBackground(rr(Theme.card(), 22, 0, 0));
+        card.addView(menuRow(Icons.COPY, "نسخ", Theme.icon(), v -> {
             closeHistMenu();
             ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             cm.setPrimaryClip(ClipData.newPlainText("r", Engine.fmtExpr(res)));
             Toast.makeText(this, tr("تم النسخ"), Toast.LENGTH_SHORT).show();
         }), lp(-1, -2, 0));
-        card.addView(menuRow(Icons.NOTE, "إضافة ملاحظة", 0xFF222222, v -> { closeHistMenu(); editNote(nkey); }), lp(-1, -2, 0));
-        card.addView(menuRow(Icons.TRASH, "حذف", 0xFFD23B2E, v -> {
+        card.addView(menuRow(Icons.NOTE, "إضافة ملاحظة", Theme.icon(), v -> { closeHistMenu(); editNote(nkey); }), lp(-1, -2, 0));
+        card.addView(menuRow(Icons.TRASH, "حذف", Theme.DANGER, v -> {
             closeHistMenu();
             deleteHistory(java.util.Collections.singleton(ts));
         }), lp(-1, -2, 0));
@@ -773,22 +903,20 @@ public class MainActivity extends Activity {
         if (histSelect) {
             // selection bar: close at the start side, the count in the middle, delete at the end side
             FrameLayout h = topBar("", false);
-            h.addView(iconBtn(Icons.CLOSE, 0xFF222222, ST(), v -> { histSelect = false; histSel.clear(); showHistory(); }));
-            TextView t = tv(histSel.size() + " " + tr("محدّد"), 19, Color.BLACK, Gravity.CENTER);
+            h.addView(iconBtn(Icons.CLOSE, Theme.icon(), ST(), v -> { histSelect = false; histSel.clear(); showHistory(); }));
+            TextView t = tv(histSel.size() + " " + tr("محدّد"), 19, Theme.txt(), Gravity.CENTER);
             h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-            if (!histSel.isEmpty()) h.addView(iconBtn(Icons.TRASH, 0xFF222222, EN(), v -> confirmDeleteSelected()));
+            if (!histSel.isEmpty()) h.addView(iconBtn(Icons.TRASH, Theme.icon(), EN(), v -> confirmDeleteSelected()));
             col.addView(h);
         } else {
-            col.addView(subHeader("السجل", Icons.BACK, Icons.TRASH, v -> {
-                new AlertDialog.Builder(this).setMessage(tr("مسح كل السجل؟"))
-                        .setPositiveButton(tr("مسح"), (d, w) -> {
-                            SharedPreferences.Editor ed = sp.edit().remove("h");
-                            for (String k : new ArrayList<>(sp.getAll().keySet())) if (k.startsWith("note_")) ed.remove(k);
-                            ed.apply();
-                            histSelect = false; histSel.clear();
-                            showHistory(); })
-                        .setNegativeButton(tr("إلغاء"), null).show();
-            }));
+            col.addView(subHeader("السجل", Icons.BACK, Icons.TRASH, v ->
+                    confirm(tr("مسح كل السجل؟"), tr("مسح"), () -> {
+                        SharedPreferences.Editor ed = sp.edit().remove("h");
+                        for (String k : new ArrayList<>(sp.getAll().keySet())) if (k.startsWith("note_")) ed.remove(k);
+                        ed.apply();
+                        histSelect = false; histSel.clear();
+                        showHistory();
+                    })));
         }
         ScrollView sv = new ScrollView(this);
         LinearLayout list = new LinearLayout(this);
@@ -798,7 +926,7 @@ public class MainActivity extends Activity {
         col.addView(sv, lp(-1, 0, 1));
         String h = sp.getString("h", "");
         if (h.isEmpty()) {
-            TextView e = tv("لا يوجد سجل", 18, GR, Gravity.CENTER);
+            TextView e = tv("لا يوجد سجل", 18, Theme.txt2(), Gravity.CENTER);
             e.setPadding(0, dp(120), 0, 0);
             list.addView(e, lp(-1, -2, 0));
         } else {
@@ -815,12 +943,12 @@ public class MainActivity extends Activity {
                 if (!day.equals(lastDay)) {
                     if (!lastDay.isEmpty()) {
                         View sep = new View(this);
-                        sep.setBackgroundColor(0xFFDDDDDD);
+                        sep.setBackgroundColor(Theme.line());
                         LinearLayout.LayoutParams sp2 = lp(-1, dp(1), 0);
                         sp2.topMargin = dp(18);
                         list.addView(sep, sp2);
                     }
-                    TextView d = tv(day, 15, DATEC, ST());
+                    TextView d = tv(day, 15, Theme.label(), ST());
                     d.setTextDirection(View.TEXT_DIRECTION_LTR);
                     LinearLayout.LayoutParams dl = lp(-1, -2, 0);
                     dl.topMargin = dp(18);
@@ -831,15 +959,15 @@ public class MainActivity extends Activity {
                 final String tsKey = f[0];
                 final String nkey = "note_" + tsKey;
                 final boolean picked = histSel.contains(tsKey);
-                TextView it = tv("", 24, Color.BLACK, Gravity.RIGHT);
+                TextView it = tv("", 24, Theme.txt(), Gravity.RIGHT);
                 it.setTextDirection(View.TEXT_DIRECTION_LTR);
                 String a = Engine.fmtExpr(expr) + "= ";
                 android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(a + Engine.fmtExpr(res));
-                sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF666666), 0, a.length(), 0);
+                sb.setSpan(new android.text.style.ForegroundColorSpan(Theme.txt2()), 0, a.length(), 0);
                 it.setText(sb);
                 it.setPadding(0, dp(16), 0, dp(16));
                 String note = sp.getString(nkey, "");
-                TextView nt = tv(note.isEmpty() ? "إضافة ملاحظة" : note, 15, note.isEmpty() ? OR : 0xFF555555, ST());
+                TextView nt = tv(note.isEmpty() ? "إضافة ملاحظة" : note, 15, note.isEmpty() ? OR : Theme.txt2(), ST());
                 nt.setText(note.isEmpty() ? "+ " + tr("إضافة ملاحظة") : note);
                 nt.setPadding(0, 0, 0, dp(10));
                 nt.setMinHeight(dp(32));
@@ -861,7 +989,7 @@ public class MainActivity extends Activity {
                 LinearLayout cellBox = new LinearLayout(this);
                 cellBox.setOrientation(LinearLayout.VERTICAL);
                 cellBox.setPadding(dp(10), 0, dp(10), 0);
-                if (picked) cellBox.setBackground(rr(0xFFFFE6CF, 16, 0, 0));
+                if (picked) cellBox.setBackground(rr(Theme.soft(), 16, 0, 0));
                 cellBox.addView(it, lp(-1, -2, 0));
                 cellBox.addView(nt, lp(-1, -2, 0));
                 list.addView(cellBox, lp(-1, -2, 0));
@@ -876,9 +1004,9 @@ public class MainActivity extends Activity {
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(rr(Color.WHITE, 28, 0, 0));
+        c.setBackground(rr(Theme.card(), 28, 0, 0));
         c.setPadding(dp(22), dp(20), dp(22), dp(18));
-        TextView title = tv("ملاحظة", 19, Color.BLACK, Gravity.CENTER);
+        TextView title = tv("ملاحظة", 19, Theme.txt(), Gravity.CENTER);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         c.addView(title, lp(-1, -2, 0));
         final android.widget.EditText et = new android.widget.EditText(this);
@@ -886,9 +1014,9 @@ public class MainActivity extends Activity {
         et.setSelection(et.getText().length());
         et.setHint(tr("اكتب ملاحظتك"));
         et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        et.setTextColor(Color.BLACK);
-        et.setHintTextColor(0xFF9A9A9A);
-        et.setBackground(rr(0xFFF3F3F3, 16, 0, 0));
+        et.setTextColor(Theme.txt());
+        et.setHintTextColor(Theme.hint());
+        et.setBackground(rr(Theme.field(), 16, 0, 0));
         et.setPadding(dp(14), dp(12), dp(14), dp(12));
         et.setTextDirection(View.TEXT_DIRECTION_LOCALE);
         et.setMinLines(3);
@@ -899,8 +1027,8 @@ public class MainActivity extends Activity {
         LinearLayout bt = new LinearLayout(this);
         TextView save = tv("حفظ", 17, Color.WHITE, Gravity.CENTER);
         save.setBackground(rr(OR, 24, 0, 0));
-        TextView cancel = tv("إلغاء", 17, Color.BLACK, Gravity.CENTER);
-        cancel.setBackground(rr(0xFFF0F0F0, 24, 0, 0));
+        TextView cancel = tv("إلغاء", 17, Theme.txt(), Gravity.CENTER);
+        cancel.setBackground(rr(Theme.chip(), 24, 0, 0));
         save.setOnClickListener(v -> {
             String t = et.getText().toString().trim().replace('\n', ' ');
             if (t.isEmpty()) sp.edit().remove(nkey).apply(); else sp.edit().putString(nkey, t).apply();
@@ -915,7 +1043,7 @@ public class MainActivity extends Activity {
         bp.topMargin = dp(16);
         c.addView(bt, bp);
         if (!sp.getString(nkey, "").isEmpty()) {
-            TextView del = tv("حذف الملاحظة", 15, 0xFFD23B2E, Gravity.CENTER);
+            TextView del = tv("حذف الملاحظة", 15, Theme.DANGER, Gravity.CENTER);
             del.setOnClickListener(v -> { sp.edit().remove(nkey).apply(); dlg.dismiss(); showHistory(); });
             LinearLayout.LayoutParams dp2 = lp(-1, dp(44), 0);
             dp2.topMargin = dp(6);
@@ -969,7 +1097,7 @@ public class MainActivity extends Activity {
                 IconView ic = new IconView(this, ct.icon, 0xFF7B7B7B, 34);
                 ic.setClickable(false);
                 cell.addView(ic, lp(dp(48), dp(48), 0));
-                TextView t = tv(ct.name, 16, 0xFF222222, Gravity.CENTER);
+                TextView t = tv(ct.name, 16, Theme.icon(), Gravity.CENTER);
                 t.setPadding(0, dp(10), 0, 0);
                 cell.addView(t, lp(-2, -2, 0));
                 cell.setPadding(0, dp(24), 0, dp(24));
@@ -1076,7 +1204,7 @@ public class MainActivity extends Activity {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
         p.setPadding(dp(18), dp(12), dp(18), dp(12));
-        p.setBackground(rr(Color.WHITE, 16, active ? OR : Color.WHITE, 2));
+        p.setBackground(rr(Theme.card(), 16, active ? OR : Theme.card(), 2));
         return p;
     }
 
@@ -1098,13 +1226,13 @@ public class MainActivity extends Activity {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(18), dp(10), dp(18), dp(12));
-            un[i] = tv("", 15, 0xFF555555, ST());
+            un[i] = tv("", 15, Theme.txt2(), ST());
             un[i].setPadding(0, dp(6), 0, dp(6));
             un[i].setOnClickListener(v -> new AlertDialog.Builder(this).setItems(names, (d, w) -> {
                 unit[idx] = w;
                 refresh[0].run();
             }).show());
-            val[i] = tv("", 34, Color.BLACK, Gravity.RIGHT);
+            val[i] = tv("", 34, Theme.txt(), Gravity.RIGHT);
             val[i].setTextDirection(View.TEXT_DIRECTION_LTR);
             val[i].setMaxLines(1);
             val[i].setAutoSizeTextTypeUniformWithConfiguration(18, 36, 2, TypedValue.COMPLEX_UNIT_SP);
@@ -1131,9 +1259,9 @@ public class MainActivity extends Activity {
             val[b].setText(Engine.fmtShort(out));
             for (int i = 0; i < 2; i++) {
                 un[i].setText(names[unit[i]] + " ▾");
-                cards[i].setBackground(rr(Color.WHITE, 16, i == a ? OR : Color.WHITE, 2));
+                cards[i].setBackground(rr(Theme.card(), 16, i == a ? OR : Theme.card(), 2));
             }
-            val[a].setTextColor(Color.BLACK);
+            val[a].setTextColor(Theme.txt());
             val[b].setTextColor(0xFF444444);
         };
         refresh[0].run();
@@ -1165,8 +1293,8 @@ public class MainActivity extends Activity {
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setGravity(Gravity.CENTER_VERTICAL);
             card.setPadding(dp(18), dp(10), dp(18), dp(10));
-            TextView nm = tv(names[i], 15, 0xFF555555, ST());
-            val[i] = tv("", 26, Color.BLACK, EN());
+            TextView nm = tv(names[i], 15, Theme.txt2(), ST());
+            val[i] = tv("", 26, Theme.txt(), EN());
             val[i].setTextDirection(View.TEXT_DIRECTION_LTR);
             val[i].setMaxLines(1);
             val[i].setAutoSizeTextTypeUniformWithConfiguration(14, 26, 2, TypedValue.COMPLEX_UNIT_SP);
@@ -1189,7 +1317,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < 4; i++) {
                 String t = i == act[0] ? (raw.length() == 0 ? "0" : raw.toString()) : v.toString(bases[i]).toUpperCase(Locale.US);
                 val[i].setText(t);
-                cards[i].setBackground(rr(Color.WHITE, 16, i == act[0] ? OR : Color.WHITE, 2));
+                cards[i].setBackground(rr(Theme.card(), 16, i == act[0] ? OR : Theme.card(), 2));
             }
             for (Key k : keys) {
                 String l = k.label;
@@ -1235,8 +1363,8 @@ public class MainActivity extends Activity {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(18), dp(8), dp(18), dp(10));
-            TextView lb = tv(labels[i], 14, 0xFF666666, ST());
-            val[i] = tv("", 26, Color.BLACK, Gravity.RIGHT);
+            TextView lb = tv(labels[i], 14, Theme.txt2(), ST());
+            val[i] = tv("", 26, Theme.txt(), Gravity.RIGHT);
             val[i].setTextDirection(View.TEXT_DIRECTION_LTR);
             val[i].setMaxLines(1);
             val[i].setAutoSizeTextTypeUniformWithConfiguration(14, 28, 2, TypedValue.COMPLEX_UNIT_SP);
@@ -1254,7 +1382,7 @@ public class MainActivity extends Activity {
             double[] v = new double[n];
             for (int i = 0; i < n; i++) {
                 val[i].setText(Engine.fmtInput(raw[i].toString()));
-                cards[i].setBackground(rr(Color.WHITE, 16, i == act[0] ? OR : Color.WHITE, 2));
+                cards[i].setBackground(rr(Theme.card(), 16, i == act[0] ? OR : Theme.card(), 2));
                 if (raw[i].length() == 0) all = false;
                 v[i] = num(raw[i]);
             }
@@ -1265,10 +1393,10 @@ public class MainActivity extends Activity {
             for (String[] r : out) {
                 LinearLayout row = new LinearLayout(this);
                 row.setPadding(dp(10), dp(8), dp(10), dp(8));
-                TextView a = tv(r[1], 22, Color.BLACK, EN());
+                TextView a = tv(r[1], 22, Theme.txt(), EN());
                 a.setTextDirection(View.TEXT_DIRECTION_LTR);
                 a.setTypeface(Typeface.DEFAULT_BOLD);
-                TextView b = tv(r[0], 16, 0xFF666666, ST());
+                TextView b = tv(r[0], 16, Theme.txt2(), ST());
                 pair(row, b, lp(-2, -2, 0), a, lp(0, -2, 1));
                 res.addView(row, lp(-1, -2, 0));
             }
@@ -1283,19 +1411,18 @@ public class MainActivity extends Activity {
     }
 
     // ---------- shared field style ----------
-    static final int LBL = 0xFF8A8AA8;
 
     View ufield(String label, int lblColor, float lblSp, String hint, StringBuilder sb, boolean active, Runnable tap) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(27), dp(10), dp(27), 0);
         c.addView(tv(label, lblSp, lblColor, ST()), lp(-1, -2, 0));
-        TextView v = sb.length() == 0 ? tv(hint, 26, 0xFFBDBDBD, ST()) : tv(Engine.fmtInput(sb.toString()), 26, Color.BLACK, ST());
+        TextView v = sb.length() == 0 ? tv(hint, 26, Theme.hint(), ST()) : tv(Engine.fmtInput(sb.toString()), 26, Theme.txt(), ST());
         v.setTextDirection(View.TEXT_DIRECTION_ANY_RTL);
         v.setPadding(0, dp(8), 0, dp(8));
         c.addView(v, lp(-1, -2, 0));
         View u = new View(this);
-        u.setBackgroundColor(active ? OR : 0xFFDDDDDD);
+        u.setBackgroundColor(active ? OR : Theme.line());
         c.addView(u, lp(-1, dp(active ? 2 : 1), 0));
         c.setOnClickListener(x -> tap.run());
         return c;
@@ -1306,10 +1433,10 @@ public class MainActivity extends Activity {
         r.setGravity(Gravity.CENTER_VERTICAL | ST());
         if (rtl) r.setPadding(dp(8), dp(10), dp(27), dp(10)); else r.setPadding(dp(27), dp(10), dp(8), dp(10));
         View dot = new View(this);
-        dot.setBackground(on ? rr(Color.WHITE, 13, OR, 6) : rr(0xFFD3D3D3, 13, 0, 0));
+        dot.setBackground(on ? rr(Theme.card(), 13, OR, 6) : rr(Theme.line(), 13, 0, 0));
         LinearLayout.LayoutParams dp0 = lp(dp(26), dp(26), 0);
         if (rtl) dp0.leftMargin = dp(10); else dp0.rightMargin = dp(10);
-        TextView t = tv(text, 18, Color.BLACK, Gravity.CENTER);
+        TextView t = tv(text, 18, Theme.txt(), Gravity.CENTER);
         pair(r, dot, dp0, t, lp(-2, -2, 0));
         if (false) r.addView(t);
         r.setOnClickListener(x -> tap.run());
@@ -1335,7 +1462,7 @@ public class MainActivity extends Activity {
         Runnable[] render = new Runnable[1];
         render[0] = () -> {
             holder.removeAllViews();
-            holder.addView(ufield("الأساسي", Color.BLACK, 18, "أدخل القيمة", raw[0], act[0] == 0, () -> { act[0] = 0; render[0].run(); }));
+            holder.addView(ufield("الأساسي", Theme.txt(), 18, "أدخل القيمة", raw[0], act[0] == 0, () -> { act[0] = 0; render[0].run(); }));
             LinearLayout rd = new LinearLayout(this);
             rd.setPadding(0, dp(14), 0, dp(6));
             pair(rd, radio("القرض", loan[0], () -> { loan[0] = true; render[0].run(); }), lp(0, -2, 1),
@@ -1344,15 +1471,15 @@ public class MainActivity extends Activity {
             LinearLayout rt = new LinearLayout(this);
             rt.setGravity(Gravity.CENTER_VERTICAL);
             rt.setPadding(dp(27), dp(10), dp(27), dp(10));
-            TextView pill = tv(raw[1].length() == 0 ? "0" : Engine.fmtInput(raw[1].toString()), 20, Color.BLACK, Gravity.CENTER);
+            TextView pill = tv(raw[1].length() == 0 ? "0" : Engine.fmtInput(raw[1].toString()), 20, Theme.txt(), Gravity.CENTER);
             pill.setTextDirection(View.TEXT_DIRECTION_LTR);
             pill.setBackground(rr(0xFFEFEFEF, 10, act[0] == 1 ? OR : 0xFFEFEFEF, 2));
             pill.setPadding(dp(8), dp(6), dp(8), dp(6));
             pill.setOnClickListener(x -> { act[0] = 1; render[0].run(); });
             View sp0 = new View(this);
             // label at the start side, rate pill at the end side
-            if (rtl) { rt.addView(pill, lp(dp(84), -2, 0)); rt.addView(sp0, lp(0, 1, 1)); rt.addView(tv("سعر الفائدة (%)", 18, Color.BLACK, ST()), lp(-2, -2, 0)); }
-            else { rt.addView(tv("سعر الفائدة (%)", 18, Color.BLACK, ST()), lp(-2, -2, 0)); rt.addView(sp0, lp(0, 1, 1)); rt.addView(pill, lp(dp(84), -2, 0)); }
+            if (rtl) { rt.addView(pill, lp(dp(84), -2, 0)); rt.addView(sp0, lp(0, 1, 1)); rt.addView(tv("سعر الفائدة (%)", 18, Theme.txt(), ST()), lp(-2, -2, 0)); }
+            else { rt.addView(tv("سعر الفائدة (%)", 18, Theme.txt(), ST()), lp(-2, -2, 0)); rt.addView(sp0, lp(0, 1, 1)); rt.addView(pill, lp(dp(84), -2, 0)); }
             holder.addView(rt, lp(-1, -2, 0));
             LinearLayout du = new LinearLayout(this);
             du.setGravity(Gravity.CENTER_VERTICAL);
@@ -1361,8 +1488,8 @@ public class MainActivity extends Activity {
             if (!rtl) chev.setScaleX(-1);
             TextView dv = tv(Strings.term(term[0], term[1], rtl), 16, 0xFF888888, EN());
             if (rtl) dv.setPadding(dp(6), 0, 0, 0); else dv.setPadding(0, 0, dp(6), 0);
-            if (rtl) { du.addView(chev, lp(dp(28), dp(28), 0)); du.addView(dv, lp(0, -2, 1)); du.addView(tv("المدة", 18, Color.BLACK, ST()), lp(-2, -2, 0)); }
-            else { du.addView(tv("المدة", 18, Color.BLACK, ST()), lp(-2, -2, 0)); du.addView(dv, lp(0, -2, 1)); du.addView(chev, lp(dp(28), dp(28), 0)); }
+            if (rtl) { du.addView(chev, lp(dp(28), dp(28), 0)); du.addView(dv, lp(0, -2, 1)); du.addView(tv("المدة", 18, Theme.txt(), ST()), lp(-2, -2, 0)); }
+            else { du.addView(tv("المدة", 18, Theme.txt(), ST()), lp(-2, -2, 0)); du.addView(dv, lp(0, -2, 1)); du.addView(chev, lp(dp(28), dp(28), 0)); }
             du.setOnClickListener(x -> termSheet(term, () -> render[0].run()));
             holder.addView(du, lp(-1, -2, 0));
             double p = num(raw[0]), rate = num(raw[1]);
@@ -1371,7 +1498,7 @@ public class MainActivity extends Activity {
                 LinearLayout card = new LinearLayout(this);
                 card.setOrientation(LinearLayout.VERTICAL);
                 card.setPadding(dp(18), dp(8), dp(18), dp(8));
-                card.setBackground(rr(Color.WHITE, 20, 0, 0));
+                card.setBackground(rr(Theme.card(), 20, 0, 0));
                 double r = rate / 1200.0;
                 String[][] out;
                 if (loan[0]) {
@@ -1401,11 +1528,11 @@ public class MainActivity extends Activity {
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable g = rr(Color.WHITE, 28, 0, 0);
+        GradientDrawable g = rr(Theme.card(), 28, 0, 0);
         g.setCornerRadii(new float[]{dp(28), dp(28), dp(28), dp(28), 0, 0, 0, 0});
         c.setBackground(g);
         c.setPadding(dp(24), dp(24), dp(24), dp(24));
-        c.addView(tv("المدة", 18, Color.BLACK, Gravity.CENTER), lp(-1, -2, 0));
+        c.addView(tv("المدة", 18, Theme.txt(), Gravity.CENTER), lp(-1, -2, 0));
         LinearLayout pk = new LinearLayout(this);
         pk.setPadding(0, dp(16), 0, dp(8));
         NumberPicker y = new NumberPicker(this), m = new NumberPicker(this);
@@ -1424,20 +1551,20 @@ public class MainActivity extends Activity {
         LinearLayout cm = new LinearLayout(this);
         cm.setOrientation(LinearLayout.VERTICAL);
         cm.setGravity(Gravity.CENTER_HORIZONTAL);
-        cm.addView(tv("أشهر", 14, 0xFF666666, Gravity.CENTER));
+        cm.addView(tv("أشهر", 14, Theme.txt2(), Gravity.CENTER));
         cm.addView(m);
         LinearLayout cy = new LinearLayout(this);
         cy.setOrientation(LinearLayout.VERTICAL);
         cy.setGravity(Gravity.CENTER_HORIZONTAL);
-        cy.addView(tv("سنوات", 14, 0xFF666666, Gravity.CENTER));
+        cy.addView(tv("سنوات", 14, Theme.txt2(), Gravity.CENTER));
         cy.addView(y);
         pair(pk, cy, lp(0, -2, 1), cm, lp(0, -2, 1));
         c.addView(pk, lp(-1, -2, 0));
         LinearLayout bt = new LinearLayout(this);
         TextView ok = tv("موافق", 17, Color.WHITE, Gravity.CENTER);
         ok.setBackground(rr(OR, 24, 0, 0));
-        TextView cancel = tv("إلغاء", 17, Color.BLACK, Gravity.CENTER);
-        cancel.setBackground(rr(0xFFF0F0F0, 24, 0, 0));
+        TextView cancel = tv("إلغاء", 17, Theme.txt(), Gravity.CENTER);
+        cancel.setBackground(rr(Theme.chip(), 24, 0, 0));
         ok.setOnClickListener(x -> {
             term[0] = y.getValue();
             term[1] = m.getValue();
@@ -1477,7 +1604,7 @@ public class MainActivity extends Activity {
             LinearLayout gb = new LinearLayout(this);
             gb.setOrientation(LinearLayout.VERTICAL);
             if (rtl) gb.setPadding(dp(27), dp(10), 0, 0); else gb.setPadding(0, dp(10), dp(27), 0);
-            gb.addView(tv(tr("الجنس: ") + tr(male[0] ? "ذكر" : "أنثى"), 15, LBL, Gravity.LEFT), lp(-2, -2, 0));
+            gb.addView(tv(tr("الجنس: ") + tr(male[0] ? "ذكر" : "أنثى"), 15, Theme.label(), Gravity.LEFT), lp(-2, -2, 0));
             LinearLayout gr = new LinearLayout(this);
             gr.setPadding(0, dp(8), 0, 0);
             for (int ii = 0; ii < 2; ii++) {
@@ -1486,8 +1613,8 @@ public class MainActivity extends Activity {
                 boolean on = male[0] == isMale;
                 LinearLayout b = new LinearLayout(this);
                 b.setGravity(Gravity.CENTER);
-                b.setBackground(rr(Color.WHITE, 14, 0, 0));
-                IconView ic = new IconView(this, isMale ? Icons.MALE : Icons.FEMALE, on ? OR : 0xFF8A8A8A, 34);
+                b.setBackground(rr(Theme.card(), 14, 0, 0));
+                IconView ic = new IconView(this, isMale ? Icons.MALE : Icons.FEMALE, on ? OR : Theme.txt2(), 34);
                 ic.setClickable(false);
                 b.addView(ic, lp(dp(40), dp(44), 0));
                 b.setOnClickListener(x -> { male[0] = isMale; render[0].run(); });
@@ -1496,19 +1623,19 @@ public class MainActivity extends Activity {
                 gr.addView(b, p);
             }
             gb.addView(gr, lp(dp(108), -2, 0));
-            View af = ufield("العمر", LBL, 15, "أدخل العمر", raw[0], act[0] == 0, () -> { act[0] = 0; render[0].run(); });
+            View af = ufield("العمر", Theme.label(), 15, "أدخل العمر", raw[0], act[0] == 0, () -> { act[0] = 0; render[0].run(); });
             pair(top, af, lp(0, -2, 1), gb, lp(dp(135), -2, 0));
             holder.addView(top, lp(-1, -2, 0));
-            holder.addView(ufield("الطول (سم)", LBL, 15, "أدخل الطول", raw[1], act[0] == 1, () -> { act[0] = 1; render[0].run(); }));
-            holder.addView(ufield("الوزن (كجم)", LBL, 15, "أدخل الوزن", raw[2], act[0] == 2, () -> { act[0] = 2; render[0].run(); }));
+            holder.addView(ufield("الطول (سم)", Theme.label(), 15, "أدخل الطول", raw[1], act[0] == 1, () -> { act[0] = 1; render[0].run(); }));
+            holder.addView(ufield("الوزن (كجم)", Theme.label(), 15, "أدخل الوزن", raw[2], act[0] == 2, () -> { act[0] = 2; render[0].run(); }));
             if (shown[0]) {
                 double h = num(raw[1]) / 100.0, w = num(raw[2]);
                 LinearLayout card = new LinearLayout(this);
                 card.setOrientation(LinearLayout.VERTICAL);
                 card.setPadding(dp(18), dp(10), dp(18), dp(10));
-                card.setBackground(rr(Color.WHITE, 20, 0, 0));
+                card.setBackground(rr(Theme.card(), 20, 0, 0));
                 if (h <= 0 || w <= 0) {
-                    card.addView(tv("أدخل الطول والوزن", 16, 0xFF666666, Gravity.CENTER));
+                    card.addView(tv("أدخل الطول والوزن", 16, Theme.txt2(), Gravity.CENTER));
                 } else {
                     double b = w / (h * h);
                     String cat = b < 18.5 ? "نقص في الوزن" : b < 25 ? "وزن طبيعي" : b < 30 ? "زيادة في الوزن" : "سمنة";
@@ -1526,7 +1653,7 @@ public class MainActivity extends Activity {
                 cp.setMargins(dp(27), dp(16), dp(27), 0);
                 holder.addView(card, cp);
             }
-            TextView ab = tv("حول مؤشر كتلة الجسم (BMI)", 16, 0xFF666666, ST());
+            TextView ab = tv("حول مؤشر كتلة الجسم (BMI)", 16, Theme.txt2(), ST());
             ab.setPadding(dp(27), dp(20), dp(27), dp(4));
             holder.addView(ab);
             TextView at = tv("هو عبارة عن وزن الشخص بالكيلوغرام مقسوم على مربع طوله بالأمتار. يعتبر مؤشر كتلة الجسم (BMI) طريقة سهلة لفحص فئة الوزن.", 13, 0xFF888888, ST());
@@ -1579,11 +1706,11 @@ public class MainActivity extends Activity {
                 LinearLayout row = new LinearLayout(this);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(27), dp(22), dp(27), dp(22));
-                IconView ud = new IconView(this, Icons.UPDOWN, 0xFF9A9A9A, 20);
-                TextView t = tv(dlong(d[i]), rtl ? 29 : 24, act[0] == i ? OR : Color.BLACK, EN());
+                IconView ud = new IconView(this, Icons.UPDOWN, Theme.hint(), 20);
+                TextView t = tv(dlong(d[i]), rtl ? 29 : 24, act[0] == i ? OR : Theme.txt(), EN());
                 t.setTypeface(Typeface.DEFAULT_BOLD);
                 if (rtl) t.setPadding(dp(8), 0, 0, 0); else t.setPadding(0, 0, dp(8), 0);
-                TextView fl = tv(i == 0 ? "من" : "إلى", 20, Color.BLACK, ST());
+                TextView fl = tv(i == 0 ? "من" : "إلى", 20, Theme.txt(), ST());
                 if (rtl) { row.addView(ud, lp(dp(24), dp(30), 0)); row.addView(t, lp(0, -2, 1)); row.addView(fl, lp(-2, -2, 0)); }
                 else { row.addView(fl, lp(-2, -2, 0)); row.addView(t, lp(0, -2, 1)); row.addView(ud, lp(dp(24), dp(30), 0)); }
                 row.setOnClickListener(x -> { act[0] = di; render[0].run(); pick(d[di], v -> { d[di] = v; render[0].run(); }); });
@@ -1595,7 +1722,7 @@ public class MainActivity extends Activity {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(26), dp(20), dp(26), dp(20));
-            card.setBackground(rr(Color.WHITE, 24, 0, 0));
+            card.setBackground(rr(Theme.card(), 24, 0, 0));
             card.addView(tv("الفرق", 20, OR, Gravity.CENTER), lp(-1, -2, 0));
             card.addView(divider(0), mlp(dp(1), 16, 16));
             LinearLayout cols = new LinearLayout(this);
@@ -1607,7 +1734,7 @@ public class MainActivity extends Activity {
                 c.setOrientation(LinearLayout.VERTICAL);
                 c.setGravity(Gravity.CENTER_HORIZONTAL);
                 c.addView(tv(nm[i], 16, 0xFF777777, Gravity.CENTER));
-                TextView v = tv(String.valueOf(vals[i]), 34, Color.BLACK, Gravity.CENTER);
+                TextView v = tv(String.valueOf(vals[i]), 34, Theme.txt(), Gravity.CENTER);
                 v.setPadding(0, dp(6), 0, 0);
                 c.addView(v);
                 cols.addView(c, lp(0, -2, 1));
@@ -1621,7 +1748,7 @@ public class MainActivity extends Activity {
                 c.setOrientation(LinearLayout.VERTICAL);
                 c.setGravity(Gravity.CENTER_HORIZONTAL);
                 c.addView(tv(i == 0 ? "من" : "إلى", 20, OR, Gravity.CENTER));
-                TextView v = tv(dlong(d[i]), 17, 0xFF666666, Gravity.CENTER);
+                TextView v = tv(dlong(d[i]), 17, Theme.txt2(), Gravity.CENTER);
                 v.setPadding(0, dp(6), 0, 0);
                 c.addView(v);
                 sm.addView(c, lp(0, -2, 1));
@@ -1650,10 +1777,10 @@ public class MainActivity extends Activity {
     View resRow(String label, String value) {
         LinearLayout row = new LinearLayout(this);
         row.setPadding(dp(10), dp(8), dp(10), dp(8));
-        TextView a = tv(value, 18, Color.BLACK, EN());
+        TextView a = tv(value, 18, Theme.txt(), EN());
         a.setTypeface(Typeface.DEFAULT_BOLD);
         a.setTextDirection(View.TEXT_DIRECTION_ANY_RTL);
-        TextView b = tv(label, 16, 0xFF666666, ST());
+        TextView b = tv(label, 16, Theme.txt2(), ST());
         pair(row, b, lp(-2, -2, 0), a, lp(0, -2, 1));
         return row;
     }

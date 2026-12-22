@@ -50,6 +50,12 @@ adb exec-out screencap -p > shots/$NAME-hist-select2.png
 adb shell uiautomator dump /sdcard/hs2.xml >/dev/null; adb pull /sdcard/hs2.xml shots/$NAME-hist-select2.xml >/dev/null
 echo "== hist-select2"; python3 tools/ui_check.py shots/$NAME-hist-select2.xml $LANG_ $(W) histselect2 || FAIL=1
 adb shell input keyevent KEYCODE_BACK; sleep 1
+# bill splitter: list, detail, report, expense sheet, settings
+shot bills nowelcome --es mode bills
+shot bill nowelcome --es mode bill
+shot bill-report nowelcome --es mode report
+shot bill-sheet nowelcome --es mode billsheet
+shot settings nowelcome --es mode settings
 shot conv nowelcome --es mode conv
 for c in 0 1 2 3 4 5 6 7 8 9 10 11 12; do shot cat-$c nowelcome --es mode conv --es cat $c; done
 # floating mini calculator: grant the overlay permission through appops (the runtime settings screen cannot be driven here)
@@ -66,6 +72,13 @@ if [ "$(cat shots/$NAME-float-window-count.txt)" -lt 1 ]; then echo "FLOAT WINDO
 adb shell uiautomator dump /sdcard/f.xml >/dev/null; adb pull /sdcard/f.xml shots/$NAME-float.xml >/dev/null
 grep -c 'key 7' shots/$NAME-float.xml || echo "(float keys not in uiautomator dump)"
 adb shell am startservice -n $P/.FloatingCalcService -a com.temzit.calculator.STOP_FLOAT >/dev/null 2>&1
+# dark look, once (the setting persists, so keep this late in the run)
+if [ "$NAME" = "phone-ar" ]; then
+  shot dark-main nowelcome --es theme dark
+  shot dark-bills nowelcome --es theme dark --es mode bills
+  shot dark-bill nowelcome --es theme dark --es mode bill
+  shot dark-settings nowelcome --es theme dark --es mode settings
+fi
 if [ "$TAB" = "true" ]; then
   adb shell settings put system accelerometer_rotation 0
   adb shell settings put system user_rotation 1

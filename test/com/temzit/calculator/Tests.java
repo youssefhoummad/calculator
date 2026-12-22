@@ -22,6 +22,8 @@ public class Tests {
         formatting();
         strings();
         language();
+        money();
+        split();
         mini();
         sources(a.length > 0 ? a[0] : "src/com/temzit/calculator");
         System.out.println("passed=" + pass + " failed=" + fail);
@@ -92,6 +94,107 @@ public class Tests {
         }
     }
 
+    static void split() {
+        List<Long> three = Arrays.asList(1L, 2L, 3L);
+        List<Split.Cut> eq = Split.equal(10000, three);
+        eq("equal 3 size", 3, eq.size());
+        long sum = 0;
+        for (Split.Cut c : eq) sum += c.cents;
+        eq("equal 3 sums exactly", 10000L, sum);
+        eq("equal 3 first gets the extra cent", 3334L, eq.get(0).cents);
+        eq("equal 3 second", 3333L, eq.get(1).cents);
+        eq("equal 0 people", 0, Split.equal(1000, new ArrayList<Long>()).size());
+        Set<Long> skip = new LinkedHashSet<>(Arrays.asList(2L));
+        List<Split.Cut> ex = Split.excluding(9000, three, skip);
+        eq("excluding size", 2, ex.size());
+        eq("excluding total", 9000L, ex.get(0).cents + ex.get(1).cents);
+        eq("excluding leaves out 2", false, ex.get(0).personId == 2L || ex.get(1).personId == 2L);
+        Map<Long, Long> paid = new LinkedHashMap<>();
+        paid.put(1L, 9000L);
+        Map<Long, Long> owed = new LinkedHashMap<>();
+        owed.put(1L, 3000L); owed.put(2L, 3000L); owed.put(3L, 3000L);
+        Map<Long, Long> bal = Split.balances(three, paid, owed);
+        eq("balance payer", 6000L, bal.get(1L));
+        eq("balance other", -3000L, bal.get(2L));
+        long zero = 0;
+        for (Long v : bal.values()) zero += v;
+        eq("balances add to zero", 0L, zero);
+        List<Split.Transfer> tr = Split.settle(bal);
+        eq("two payments for two debtors", 2, tr.size());
+        eq("both pay the payer", true, tr.get(0).toId == 1L && tr.get(1).toId == 1L);
+        eq("settle total", 6000L, tr.get(0).cents + tr.get(1).cents);
+        // five people, mixed balances: never more payments than people minus one
+        Map<Long, Long> b2 = new LinkedHashMap<>();
+        b2.put(1L, 5000L); b2.put(2L, -2000L); b2.put(3L, -1500L); b2.put(4L, -1000L); b2.put(5L, -500L);
+        List<Split.Transfer> t2 = Split.settle(b2);
+        eq("five people settle", 4, t2.size());
+        eq("settle empty", 0, Split.settle(new LinkedHashMap<Long, Long>()).size());
+        // a whole bill: 300.00 paid by 1, equal over three, plus 60.00 excluded for 2
+        List<Model.Person> people = Arrays.asList(
+                new Model.Person(1, 1, "A", 0), new Model.Person(2, 1, "B", 1), new Model.Person(3, 1, "C", 2));
+        Model.Expense e1 = new Model.Expense(1, 1, "dinner", 30000, 1, Split.EQUAL, 0);
+        Model.Expense e2 = new Model.Expense(2, 1, "taxi", 6000, 3, Split.EXCLUDE, 1);
+        e2.excluded.add(2L);
+        Split.Totals tot = Split.totals(people, Arrays.asList(e1, e2));
+        eq("bill total", 36000L, tot.total);
+        eq("paid by 1", 30000L, tot.paid.get(1L));
+        eq("paid by 3", 6000L, tot.paid.get(3L));
+        eq("owed by 1", 13000L, tot.owed.get(1L));
+        eq("owed by 2", 10000L, tot.owed.get(2L));
+        eq("owed by 3", 13000L, tot.owed.get(3L));
+        eq("balance of 1", 17000L, tot.balance.get(1L));
+        eq("balance of 3", -7000L, tot.balance.get(3L));
+        eq("one payment settles it", 2, tot.transfers.size());
+        // manual shares must be reported as entered
+        Model.Expense e3 = new Model.Expense(3, 1, "hotel", 10000, 2, Split.MANUAL, 2);
+        e3.manual.put(1L, 7000L); e3.manual.put(2L, 3000L);
+        Map<Long, Long> cuts = Split.cuts(10000, Split.MANUAL, three, e3.manual, new LinkedHashSet<Long>());
+        eq("manual 1", 7000L, cuts.get(1L));
+        eq("manual 2", 3000L, cuts.get(2L));
+        // report
+        List<String[]> er = new ArrayList<>();
+        er.add(new String[]{"dinner", "300.00", "A", "split equally between 3"});
+        List<String[]> pr = new ArrayList<>();
+        pr.add(new String[]{"A", "300.00", "100.00", "+200.00"});
+        List<String[]> trr = new ArrayList<>();
+        trr.add(new String[]{"B", "A", "100.00"});
+        String rep = Report.build("Trip", "MAD", 30000, 1, er, pr, trr, false);
+        ok("report has the bill name", rep.contains("Trip"));
+        ok("report has the payer", rep.contains("A"));
+        ok("report has the amount", rep.contains("300.00"));
+        ok("report has the payment", rep.contains("pays"));
+        ok("report English only", !Strings.hasArabic(rep));
+        String repAr = Report.build("رحلة", "MAD", 30000, 1, er, pr, trr, true);
+        ok("report Arabic", Strings.hasArabic(repAr));
+        ok("report Arabic currency", repAr.contains("د.م."));
+        ok("report empty transfers", Report.build("T", "MAD", 0, 0, new ArrayList<String[]>(),
+                new ArrayList<String[]>(), new ArrayList<String[]>(), false).contains("All settled"));
+    }
+
+    static void money() {
+        for (String[] row : Money.LIST) {
+            ok("currency code " + row[0], row[0].length() == 3);
+            ok("currency Arabic name " + row[0], Strings.hasArabic(Money.name(row[0], true)));
+            ok("currency English name " + row[0], !Strings.hasArabic(Money.name(row[0], false)));
+            ok("currency symbol " + row[0], Money.symbol(row[0], true).length() > 0);
+            ok("currency Latin symbol " + row[0], !Strings.hasArabic(Money.symbol(row[0], false)));
+        }
+        eq("default currency", "MAD", Money.DEFAULT);
+        eq("fmt MAD", "1,234.50 د.م.", Money.fmt(123450, "MAD", true));
+        eq("fmt USD en", "1,234.50 $", Money.fmt(123450, "USD", false));
+        eq("fmt negative", "-12.00 د.م.", Money.fmt(-1200, "MAD", true));
+        eq("parse whole", 1200L, Money.parse("12"));
+        eq("parse dot", 1250L, Money.parse("12.50"));
+        eq("parse comma decimal", 1250L, Money.parse("12,50"));
+        eq("parse thousands", 120000L, Money.parse("1,200"));
+        eq("parse arabic decimal", 1250L, Money.parse("12٫5"));
+        eq("parse spaces", 1250L, Money.parse(" 12.50 "));
+        eq("parse bad", -1L, Money.parse("abc"));
+        eq("parse empty", -1L, Money.parse(""));
+        eq("parse dot only", -1L, Money.parse("."));
+        eq("plain", "1,234.50", Money.plain(123450));
+    }
+
     static MiniLogic keys(String... ks) { MiniLogic m = new MiniLogic(); for (String k : ks) m.press(k); return m; }
 
     static void mini() {
@@ -154,6 +257,7 @@ public class Tests {
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get(dir), "*.java")) {
             for (Path p : ds) {
                 if (p.getFileName().toString().equals("Strings.java")) continue;
+                if (p.getFileName().toString().equals("Money.java")) continue; // currency names have their own test
                 Matcher m = lit.matcher(new String(Files.readAllBytes(p), "UTF-8"));
                 while (m.find()) {
                     String l = m.group(1);
