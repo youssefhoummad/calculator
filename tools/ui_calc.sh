@@ -10,7 +10,7 @@ FAIL=0
 shot() {
   local label=$1 want=$2 keys=$3
   adb shell am force-stop $P
-  adb shell am start -W -n $P/.MainActivity --es lang $LANG_ --es welcome skip --es keys "$keys" >/dev/null
+  adb shell am start -W -n $P/.MainActivity --es lang $LANG_ --es welcome skip --es theme light --es keys "$keys" >/dev/null
   sleep 2
   adb exec-out screencap -p > shots/$NAME-$label.png
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
@@ -36,12 +36,25 @@ shot percent "220" "200+10%="
 shot backspace "5" "5+3B="
 # an empty expression is not an error: pressing = does nothing
 shot empty "0" "A="
+# the expense sheet's exclusion chip must toggle on a tap (it used to swallow its own tap)
+adb shell am force-stop $P
+adb shell am start -W -n $P/.MainActivity --es lang $LANG_ --es welcome skip --es theme light --es mode billsheet >/dev/null
+sleep 2
+adb shell uiautomator dump /sdcard/e1.xml >/dev/null 2>&1; adb pull /sdcard/e1.xml /tmp/e1.xml >/dev/null 2>&1
+read EX EY < <(python3 tools/ui_tap_text.py /tmp/e1.xml "استثناء")
+adb shell input tap $EX $EY; sleep 1
+adb shell uiautomator dump /sdcard/e2.xml >/dev/null 2>&1; adb pull /sdcard/e2.xml /tmp/e2.xml >/dev/null 2>&1
+read PX PY < <(python3 tools/ui_tap_text.py /tmp/e2.xml "يوسف")
+adb shell input tap $PX $PY; sleep 1
+adb exec-out screencap -p > shots/$NAME-chip.png
+adb shell uiautomator dump /sdcard/e3.xml >/dev/null 2>&1; adb pull /sdcard/e3.xml shots/$NAME-chip.xml >/dev/null 2>&1
+if grep -q "مستثنى" shots/$NAME-chip.xml; then echo "== exclude chip: toggled"; else echo "== exclude chip: DID NOT TOGGLE"; FAIL=1; fi
 # rotation on a tablet-sized screen keeps the screen the user was on (history here)
 adb shell wm size 1600x2560 >/dev/null; adb shell wm density 240 >/dev/null; sleep 2
 adb shell settings put system accelerometer_rotation 0 >/dev/null
 adb shell settings put system user_rotation 1 >/dev/null
 adb shell am force-stop $P
-adb shell am start -W -n $P/.MainActivity --es lang $LANG_ --es welcome skip --es mode hist >/dev/null
+adb shell am start -W -n $P/.MainActivity --es lang $LANG_ --es welcome skip --es theme light --es mode hist >/dev/null
 sleep 2
 adb shell settings put system user_rotation 0 >/dev/null; sleep 2
 adb exec-out screencap -p > shots/$NAME-rotate-history.png

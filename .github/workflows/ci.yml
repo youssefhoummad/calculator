@@ -73,7 +73,9 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: ${{ matrix.profile }}
-          script: ./tools/ui_run.sh ${{ matrix.name }} ${{ matrix.lang }} ${{ matrix.tablet }}
+          script: |
+            ./tools/ui_run.sh ${{ matrix.name }} ${{ matrix.lang }} ${{ matrix.tablet }}
+            if [ "${{ matrix.name }}" = "phone-ar" ]; then ./tools/ui_calc.sh phone-ar ar; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

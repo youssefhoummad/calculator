@@ -24,6 +24,7 @@ public class Tests {
         language();
         money();
         history();
+        dates();
         split();
         mini();
         sources(a.length > 0 ? a[0] : "src/com/temzit/calculator");
@@ -196,6 +197,15 @@ public class Tests {
         ok("report Arabic currency", repAr.contains("د.م."));
         ok("report empty transfers", Report.build("T", "2026/12/22", "MAD", 0, 0, new ArrayList<String[]>(),
                 new ArrayList<String[]>(), new ArrayList<String[]>(), false).contains("All settled"));
+    }
+
+    static void dates() {
+        eq("31 Feb clamps to 28", 28, BillUI.clampDay(2026, 2, 31));
+        eq("31 Feb in a leap year clamps to 29", 29, BillUI.clampDay(2028, 2, 31));
+        eq("31 Apr clamps to 30", 30, BillUI.clampDay(2026, 4, 31));
+        eq("a real day is kept", 31, BillUI.clampDay(2026, 1, 31));
+        eq("29 Feb 2028 is kept", 29, BillUI.clampDay(2028, 2, 29));
+        eq("29 Feb 2026 clamps to 28", 28, BillUI.clampDay(2026, 2, 29));
     }
 
     static void history() {

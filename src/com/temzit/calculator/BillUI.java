@@ -755,8 +755,7 @@ final class BillUI {
             java.util.Calendar n = java.util.Calendar.getInstance();
             // the day list always offers 31: clamp it to the chosen month instead of rolling into the next one
             int yy = year.getValue(), mm = month.getValue();
-            int dd = Math.min(day.getValue(), java.time.YearMonth.of(yy, mm).lengthOfMonth());
-            n.set(yy, mm - 1, dd, 12, 0, 0);
+            n.set(yy, mm - 1, clampDay(yy, mm, day.getValue()), 12, 0, 0);
             n.set(java.util.Calendar.MILLISECOND, 0);
             dlg.dismiss();
             done.on(n.getTimeInMillis());
@@ -774,6 +773,12 @@ final class BillUI {
         w.setLayout(-1, -2);
         w.setGravity(Gravity.CENTER);
         dlg.show();
+    }
+
+    /** The day the picker really means: 31 February is the 28th or the 29th, never 3 March. */
+    static int clampDay(int year, int month, int day) {
+        int last = java.time.YearMonth.of(year, month).lengthOfMonth();
+        return day > last ? last : day;
     }
 
     private void addPerson(final long billId) { editPerson(billId, null); }
