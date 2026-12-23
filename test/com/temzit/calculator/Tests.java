@@ -23,6 +23,7 @@ public class Tests {
         strings();
         language();
         money();
+        history();
         split();
         mini();
         sources(a.length > 0 ? a[0] : "src/com/temzit/calculator");
@@ -54,6 +55,18 @@ public class Tests {
         eq("empty", "ERR:empty", ev("", true));
         eq("div0", "ERR:div0", ev("1÷0", true));
         eq("sci literal", "1500", ev("1.5E3", true));
+        // edge cases found in the review
+        eq("div0 inside a sum", "ERR:div0", ev("5+(1÷0)", true));
+        eq("zero over zero", "ERR:div0", ev("0÷0", true));
+        eq("power overflow", "ERR:domain", ev("2^1024", true));
+        eq("factorial limit ok", "3628800", ev("10!", true));
+        eq("factorial over the limit", "ERR:domain", ev("171!", true));
+        eq("minus then power", "-25", ev("-5^2", true));
+        eq("percent in a sum", "220", ev("200+10%", true));
+        eq("nested parens auto close", "10", ev("((2+3)×2", true));
+        eq("empty parens", "ERR:syntax", ev("()", true));
+        eq("trailing dots", "ERR:syntax", ev("1..2", true));
+        eq("unknown name", "ERR:name", ev("foo(2)", true));
     }
 
     static void formatting() {
@@ -185,6 +198,18 @@ public class Tests {
                 new ArrayList<String[]>(), new ArrayList<String[]>(), false).contains("All settled"));
     }
 
+    static void history() {
+        // the stored history is timestamp<TAB>expression<TAB>result, newest first
+        String h = "300\t1+1\t2\n200\t2+2\t4\n100\t3+3\t6";
+        Set<String> drop = new LinkedHashSet<>(Arrays.asList("200"));
+        eq("history delete one", "300\t1+1\t2\n100\t3+3\t6", MainActivity.histWithout(h, drop));
+        eq("history delete none", h, MainActivity.histWithout(h, new LinkedHashSet<String>()));
+        eq("history delete all", "", MainActivity.histWithout(h,
+                new LinkedHashSet<>(Arrays.asList("300", "200", "100"))));
+        eq("history skips malformed lines", "300\t1+1\t2", MainActivity.histWithout("300\t1+1\t2\nbroken", drop));
+        eq("history empty stays empty", "", MainActivity.histWithout("", drop));
+    }
+
     static void money() {
         for (String[] row : Money.LIST) {
             ok("currency code " + row[0], row[0].length() == 3);
@@ -206,6 +231,13 @@ public class Tests {
         eq("parse bad", -1L, Money.parse("abc"));
         eq("parse empty", -1L, Money.parse(""));
         eq("parse dot only", -1L, Money.parse("."));
+        // edge cases found in the review
+        eq("parse grouped with decimals", 120050L, Money.parse("1,200.50"));
+        eq("parse big grouped", 123456789L, Money.parse("1,234,567.89"));
+        eq("parse negative", -1250L, Money.parse("-12.50"));
+        eq("parse too many digits", -1L, Money.parse("1234567890123"));
+        eq("parse one decimal digit", 1250L, Money.parse("12.5"));
+        eq("parse three decimals truncated", 1250L, Money.parse("12.505"));
         eq("plain", "1,234.50", Money.plain(123450));
     }
 

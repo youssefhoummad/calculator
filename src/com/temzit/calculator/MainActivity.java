@@ -107,10 +107,18 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(Theme.bg());
         setContentView(root);
+        int savedScreen = 0;
         if (s != null) {
             tab = s.getInt("tab", 0);
             ex.append(s.getString("ex", ""));
             done = s.getBoolean("done", false);
+            topText = s.getString("top", "");
+            err = s.getString("err", null);
+            sci = s.getBoolean("sci", sci);
+            second = s.getBoolean("second", false);
+            billId = s.getLong("billId", 0);
+            catName = s.getString("cat", null);
+            savedScreen = s.getInt("screen", 0);
         }
         if (s == null) applyMode(getIntent());
         showMain();
@@ -122,6 +130,10 @@ public class MainActivity extends Activity {
             showWelcome(Math.max(0, Math.min(2, pg)));
             return;
         }
+        if (savedScreen != 0 && reopenScreen(savedScreen)) return;
+        // screen test hook: --es keys "5/0=" feeds the keypad, so the device test can prove a calculation
+        String keys = s == null && getIntent() != null ? getIntent().getStringExtra("keys") : null;
+        if (keys != null) { pressKeys(keys); return; }
         if (s == null && getIntent() != null && "1".equals(getIntent().getStringExtra("float")) && FloatingCalcService.canDraw(this))
             startForegroundService(new android.content.Intent(this, FloatingCalcService.class));
         String openCat = s == null && getIntent() != null ? getIntent().getStringExtra("cat") : null;
@@ -148,6 +160,21 @@ public class MainActivity extends Activity {
                 if (!h0.isEmpty()) editNote("note_" + h0.split("\n")[0].split("\t")[0]);
             }
             openHist = null;
+        }
+    }
+
+    /** Feed a run of keys, for the screen test: digits and . + - * / = % ! ^ ( ) are themselves, A clears, B deletes. */
+    void pressKeys(String keys) {
+        for (int i = 0; i < keys.length(); i++) {
+            char c = keys.charAt(i);
+            String k;
+            if (c == '*') k = "×";
+            else if (c == '/') k = "÷";
+            else if (c == '-') k = "−";
+            else if (c == 'A') k = "AC";
+            else if (c == 'B') k = "⌫";
+            else k = String.valueOf(c);
+            press(k);
         }
     }
 
@@ -242,11 +269,33 @@ public class MainActivity extends Activity {
         if (in.getStringExtra("mode") != null) { applyMode(in); screen = 0; showMain(); }
     }
 
+    /** The converter category that is open, so a rotation can bring the same page back. */
+    String catName;
+
+    /** Rebuild the screen that was showing before the phone rotated; false when it cannot be rebuilt. */
+    boolean reopenScreen(int which) {
+        if (which == 1) { showHistory(); return true; }
+        if (which == 2 && catName != null) { showCategory(catName); return true; }
+        if (which == 3) { showBills(); return true; }
+        if (which == 4 && billId > 0) { showBill(billId); return true; }
+        if (which == 5 && billId > 0) { showReport(billId); return true; }
+        if (which == 6) { showSettings(); return true; }
+        if (which == 7) { showArchived(); return true; }
+        return false;
+    }
+
     @Override protected void onSaveInstanceState(Bundle o) {
         super.onSaveInstanceState(o);
         o.putInt("tab", tab);
         o.putString("ex", ex.toString());
         o.putBoolean("done", done);
+        o.putString("top", topText);
+        o.putString("err", err);
+        o.putInt("screen", screen);
+        o.putLong("billId", billId);
+        o.putBoolean("sci", sci);
+        o.putBoolean("second", second);
+        o.putString("cat", catName);
     }
 
     @Override public void onBackPressed() {
@@ -386,7 +435,7 @@ public class MainActivity extends Activity {
         } else root.addView(v, new FrameLayout.LayoutParams(-1, -1));
     }
 
-    FrameLayout topBar(String title, boolean main) {
+    FrameLayout topBar() {
         FrameLayout h = new FrameLayout(this);
         h.setLayoutParams(lp(-1, dp(64), 0));
         return h;
@@ -406,7 +455,7 @@ public class MainActivity extends Activity {
         screen = 0;
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        FrameLayout h = topBar("", true);
+        FrameLayout h = topBar();
         View dots = iconBtn(Icons.DOTS, Theme.icon(), EN(), v -> showMenu(v));
         dotsBtn = dots;
         h.addView(dots);
@@ -716,6 +765,8 @@ public class MainActivity extends Activity {
     void press(String k) {
         boolean wasErr = err != null;
         err = null;
+        // a runaway expression (held keys) would nest too deep for the parser; the display caps long before this
+        if (ex.length() > 400 && !k.equals("AC") && !k.equals("⌫")) return;
         switch (k) {
             case "AC": ex.setLength(0); done = false; break;
             case "⌫": back(); break;
@@ -859,15 +910,18 @@ public class MainActivity extends Activity {
     // ---------- history ----------
     void addHistory(String expr, String res) {
         String h = sp.getString("h", "");
-        String line = System.currentTimeMillis() + "\t" + expr + "\t" + res;
+        long stamp = System.currentTimeMillis();
+        // the timestamp is the entry's key: a second entry in the same millisecond must not share it
+        while (h.startsWith(stamp + "\t")) stamp++;
+        String line = stamp + "\t" + expr + "\t" + res;
         String[] ls = h.isEmpty() ? new String[0] : h.split("\n");
         StringBuilder b = new StringBuilder(line);
         for (int i = 0; i < ls.length && i < 199; i++) b.append('\n').append(ls[i]);
         sp.edit().putString("h", b.toString()).apply();
     }
 
-    View subHeader(String title, int right, int left, View.OnClickListener lc) {
-        FrameLayout h = topBar(title, false);
+    View subHeader(String title, int left, View.OnClickListener lc) {
+        FrameLayout h = topBar();
         h.addView(iconBtn(Icons.BACK, Theme.icon(), ST(), v -> { screen = 0; showMain(); }));
         TextView t = tv(title, 22, Theme.txt(), Gravity.CENTER);
         h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -979,14 +1033,14 @@ public class MainActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         if (histSelect) {
             // selection bar: close at the start side, the count in the middle, delete at the end side
-            FrameLayout h = topBar("", false);
+            FrameLayout h = topBar();
             h.addView(iconBtn(Icons.CLOSE, Theme.icon(), ST(), v -> { histSelect = false; histSel.clear(); showHistory(); }));
             TextView t = tv(histSel.size() + " " + tr("محدّد"), 19, Theme.txt(), Gravity.CENTER);
             h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
             if (!histSel.isEmpty()) h.addView(iconBtn(Icons.TRASH, Theme.icon(), EN(), v -> confirmDeleteSelected()));
             col.addView(h);
         } else {
-            col.addView(subHeader("السجل", Icons.BACK, Icons.TRASH, v ->
+            col.addView(subHeader("السجل", Icons.TRASH, v ->
                     confirm(tr("مسح كل السجل؟"), tr("مسح"), () -> {
                         SharedPreferences.Editor ed = sp.edit().remove("h");
                         for (String k : new ArrayList<>(sp.getAll().keySet())) if (k.startsWith("note_")) ed.remove(k);
@@ -1191,9 +1245,10 @@ public class MainActivity extends Activity {
 
     void showCategory(String name) {
         screen = 2;
+        catName = name;
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(subHeader(name.equals("كتلة الجسم") ? "مؤشر كتلة الجسم" : name, Icons.BACK, -1, null));
+        col.addView(subHeader(name.equals("كتلة الجسم") ? "مؤشر كتلة الجسم" : name, -1, null));
         View body;
         switch (name) {
             case "الطول": body = units(new String[]{"متر", "كيلومتر", "سنتيمتر", "ملليمتر", "ميل", "ياردة", "قدم", "بوصة", "ميل بحري"},
@@ -1275,14 +1330,6 @@ public class MainActivity extends Activity {
     double num(StringBuilder sb) {
         try { return sb.length() == 0 || sb.toString().equals("-") ? 0 : Double.parseDouble(sb.toString()); }
         catch (NumberFormatException e) { return 0; }
-    }
-
-    View panel(TextView label, TextView value, boolean active) {
-        LinearLayout p = new LinearLayout(this);
-        p.setOrientation(LinearLayout.VERTICAL);
-        p.setPadding(dp(18), dp(12), dp(18), dp(12));
-        p.setBackground(rr(Theme.card(), 16, active ? OR : Theme.card(), 2));
-        return p;
     }
 
     View units(String[] namesAr, double[] fac, int u0, int u1, boolean temp) {
@@ -1515,7 +1562,6 @@ public class MainActivity extends Activity {
         if (rtl) dp0.leftMargin = dp(10); else dp0.rightMargin = dp(10);
         TextView t = tv(text, 18, Theme.txt(), Gravity.CENTER);
         pair(r, dot, dp0, t, lp(-2, -2, 0));
-        if (false) r.addView(t);
         r.setOnClickListener(x -> tap.run());
         return r;
     }
@@ -1762,7 +1808,7 @@ public class MainActivity extends Activity {
                 cur.getYear(), cur.getMonthValue() - 1, cur.getDayOfMonth()).show();
     }
 
-    View divider(int hMargin) {
+    View divider() {
         View v = new View(this);
         v.setBackgroundColor(0xFFE2E2E2);
         return v;
@@ -1801,7 +1847,7 @@ public class MainActivity extends Activity {
             card.setPadding(dp(26), dp(20), dp(26), dp(20));
             card.setBackground(rr(Theme.card(), 24, 0, 0));
             card.addView(tv("الفرق", 20, OR, Gravity.CENTER), lp(-1, -2, 0));
-            card.addView(divider(0), mlp(dp(1), 16, 16));
+            card.addView(divider(), mlp(dp(1), 16, 16));
             LinearLayout cols = new LinearLayout(this);
             int[] vals = {pr.getDays(), pr.getMonths(), pr.getYears()};
             String[] nm = {"أيام", "أشهر", "سنوات"};
@@ -1817,7 +1863,7 @@ public class MainActivity extends Activity {
                 cols.addView(c, lp(0, -2, 1));
             }
             card.addView(cols, lp(-1, -2, 0));
-            card.addView(divider(0), mlp(dp(1), 16, 16));
+            card.addView(divider(), mlp(dp(1), 16, 16));
             LinearLayout sm = new LinearLayout(this);
             for (int ii = 0; ii < 2; ii++) {
                 final int i = rtl ? 1 - ii : ii;

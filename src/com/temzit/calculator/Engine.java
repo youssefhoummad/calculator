@@ -2,7 +2,6 @@ package com.temzit.calculator;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.util.Locale;
 
 final class Engine {
     private final String s;
@@ -150,7 +149,8 @@ final class Engine {
             if (!Character.isDigit(peek())) pos = save;
             else while (Character.isDigit(peek())) pos++;
         }
-        return Double.parseDouble(s.substring(st, pos));
+        try { return Double.parseDouble(s.substring(st, pos)); }
+        catch (NumberFormatException x) { throw new IllegalStateException("syntax"); }
     }
 
     private double func(String w, double a) {
@@ -243,5 +243,4 @@ final class Engine {
         return group(raw);
     }
 
-    static final Locale L = Locale.US;
 }

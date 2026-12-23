@@ -26,6 +26,7 @@ final class Key extends View {
         this.icon = icon;
         dn = c.getResources().getDisplayMetrics().density;
         setClickable(true);
+        setContentDescription(label);   // the keys are drawn, so a screen reader needs this to say them
     }
 
     void setDim(boolean d) { dim = d; setClickable(!d); invalidate(); }

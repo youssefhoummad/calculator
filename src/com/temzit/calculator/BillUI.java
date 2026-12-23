@@ -73,7 +73,7 @@ final class BillUI {
     }
 
     private FrameLayout header(String title, int endIcon, View.OnClickListener endClick) {
-        FrameLayout h = a.topBar(title, false);
+        FrameLayout h = a.topBar();
         h.addView(a.iconBtn(Icons.BACK, Theme.icon(), a.ST(), v -> showBills()));
         TextView t = a.tv(title, 21, Theme.txt(), Gravity.CENTER);
         h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -206,7 +206,7 @@ final class BillUI {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         if (a.billSelect) {
-            FrameLayout bar = a.topBar("", false);
+            FrameLayout bar = a.topBar();
             bar.addView(a.iconBtn(Icons.CLOSE, Theme.icon(), a.ST(), v -> { exitBillSelect(); showBills(); }));
             TextView t = a.tv(a.billSel.size() + " " + tr("محدّد"), 19, Theme.txt(), Gravity.CENTER);
             bar.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -392,7 +392,7 @@ final class BillUI {
         a.screen = 7;
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        FrameLayout h = a.topBar(tr("المؤرشفة"), false);
+        FrameLayout h = a.topBar();
         h.addView(a.iconBtn(Icons.BACK, Theme.icon(), a.ST(), v -> showBills()));
         TextView t = a.tv(tr("المؤرشفة"), 21, Theme.txt(), Gravity.CENTER);
         h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -753,7 +753,10 @@ final class BillUI {
         bt.addView(pill("إلغاء", false, v -> dlg.dismiss()), a.lp(0, -2, 1));
         TextView ok = pill("حفظ", true, v -> {
             java.util.Calendar n = java.util.Calendar.getInstance();
-            n.set(year.getValue(), month.getValue() - 1, day.getValue(), 12, 0, 0);
+            // the day list always offers 31: clamp it to the chosen month instead of rolling into the next one
+            int yy = year.getValue(), mm = month.getValue();
+            int dd = Math.min(day.getValue(), java.time.YearMonth.of(yy, mm).lengthOfMonth());
+            n.set(yy, mm - 1, dd, 12, 0, 0);
             n.set(java.util.Calendar.MILLISECOND, 0);
             dlg.dismiss();
             done.on(n.getTimeInMillis());
@@ -914,6 +917,16 @@ final class BillUI {
         final TextView leftTxt = a.tv("", 14, Theme.txt2(), a.ST());
         c.addView(leftTxt, gap(8));
 
+        // one watcher for the life of the sheet: the manual rows come and go, this must not pile up
+        amountF.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int st, int en, int c2) { }
+            public void onTextChanged(CharSequence s, int st, int be, int c2) { }
+            public void afterTextChanged(Editable s) {
+                if (leftTxt.getVisibility() == View.VISIBLE)
+                    leftTxt.setText(tr("الباقي") + ": " + Money.fmt(left(amountF, manualFields), cur, a.rtl));
+            }
+        });
+
         final Runnable[] paintMode = new Runnable[1];
         paintMode[0] = () -> {
             modeRow.removeAllViews();
@@ -947,14 +960,6 @@ final class BillUI {
                 }
                 leftTxt.setVisibility(View.VISIBLE);
                 leftTxt.setText(tr("الباقي") + ": " + Money.fmt(left(amountF, manualFields), cur, a.rtl));
-                amountF.addTextChangedListener(new TextWatcher() {
-                    public void beforeTextChanged(CharSequence s, int st, int en, int c2) { }
-                    public void onTextChanged(CharSequence s, int st, int be, int c2) { }
-                    public void afterTextChanged(Editable s) {
-                        if (leftTxt.getVisibility() == View.VISIBLE)
-                            leftTxt.setText(tr("الباقي") + ": " + Money.fmt(left(amountF, manualFields), cur, a.rtl));
-                    }
-                });
             } else if (Split.EXCLUDE.equals(mode[0])) {
                 for (final Model.Person p : people) {
                     LinearLayout r = new LinearLayout(a);
@@ -962,7 +967,10 @@ final class BillUI {
                     r.setPadding(0, a.dp(8), 0, a.dp(8));
                     r.addView(a.tv(p.name, 15, Theme.txt(), a.ST()), a.lp(0, -2, 1));
                     boolean off = excluded.contains(p.id);
-                    r.addView(pill(off ? "مستثنى" : "مشمول", !off, v -> { }));
+                    r.addView(pill(off ? "مستثنى" : "مشمول", !off, v -> {
+                        if (!excluded.remove(p.id)) excluded.add(p.id);
+                        paintMode[0].run();
+                    }));
                     r.setOnClickListener(v -> {
                         if (!excluded.remove(p.id)) excluded.add(p.id);
                         paintMode[0].run();
@@ -1035,7 +1043,7 @@ final class BillUI {
         final String text = reportFor(b, people, exps, tot);
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        FrameLayout h = a.topBar(tr("التقرير"), false);
+        FrameLayout h = a.topBar();
         h.addView(a.iconBtn(Icons.BACK, Theme.icon(), a.ST(), v -> showBill(billId)));
         TextView t = a.tv(tr("التقرير"), 21, Theme.txt(), Gravity.CENTER);
         h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -1200,7 +1208,7 @@ final class BillUI {
         a.screen = 6;
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        FrameLayout h = a.topBar(tr("الإعدادات"), false);
+        FrameLayout h = a.topBar();
         h.addView(a.iconBtn(Icons.BACK, Theme.icon(), a.ST(), v -> a.showMain()));
         TextView t = a.tv(tr("الإعدادات"), 21, Theme.txt(), Gravity.CENTER);
         h.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));

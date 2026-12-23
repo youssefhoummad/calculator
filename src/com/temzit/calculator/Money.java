@@ -50,7 +50,8 @@ final class Money {
         boolean neg = s.startsWith("-");
         if (neg) s = s.substring(1);
         int comma = s.lastIndexOf(',');
-        if (!s.contains(".") && comma > 0 && s.length() - comma - 1 == 3) s = s.replace(",", "");
+        if (s.contains(",") && s.contains(".")) s = s.replace(",", "");   // 1,200.50: the comma groups, the dot is the decimal
+        else if (!s.contains(".") && comma > 0 && s.length() - comma - 1 == 3) s = s.replace(",", "");
         else s = s.replace(',', '.');
         if (s.isEmpty() || s.equals(".") || !s.matches("[0-9]*\\.?[0-9]*")) return -1;
         int dot = s.indexOf('.');
