@@ -44,7 +44,7 @@ adb shell uiautomator dump /sdcard/e1.xml >/dev/null 2>&1; adb pull /sdcard/e1.x
 read EX EY < <(python3 tools/ui_tap_text.py /tmp/e1.xml "استثناء")
 adb shell input tap $EX $EY; sleep 1
 adb shell uiautomator dump /sdcard/e2.xml >/dev/null 2>&1; adb pull /sdcard/e2.xml /tmp/e2.xml >/dev/null 2>&1
-read PX PY < <(python3 tools/ui_tap_text.py /tmp/e2.xml "يوسف")
+read PX PY < <(python3 tools/ui_tap_text.py /tmp/e2.xml "مشمول" 0)
 adb shell input tap $PX $PY; sleep 1
 adb exec-out screencap -p > shots/$NAME-chip.png
 adb shell uiautomator dump /sdcard/e3.xml >/dev/null 2>&1; adb pull /sdcard/e3.xml shots/$NAME-chip.xml >/dev/null 2>&1
