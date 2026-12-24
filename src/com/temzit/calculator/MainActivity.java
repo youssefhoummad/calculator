@@ -200,6 +200,7 @@ public class MainActivity extends Activity {
         else if ("billsheet".equals(m)) openBills = 4;
         else if ("settings".equals(m)) openBills = 5;
         else if ("personsheet".equals(m)) openBills = 6;
+        else if ("billpaid".equals(m)) openBills = 10;
         else if ("menu".equals(m)) openMenu = true;
         else if ("billmenu".equals(m)) { openBills = 9; openBillMenu = true; }
         else if ("billsel2".equals(m)) { openBills = 9; openBillMenu = true; openBillSel2 = true; }
@@ -248,19 +249,39 @@ public class MainActivity extends Activity {
         else if (which == 3) showReport(id);
         else if (which == 4) { showBill(id); new BillUI(this).newExpense(id); }
         else if (which == 6) { showBill(id); new BillUI(this).newPerson(id); }
+        else if (which == 10) showBill(seedPaidBill(db));
         else showSettings();
     }
 
     private void seedBill(Bills db) {
         long id = db.addBill(tr("رحلة"), "MAD");
-        long a1 = db.addPerson(id, tr("يوسف"), "", "");
-        long a2 = db.addPerson(id, tr("سارة"), "", "");
-        long a3 = db.addPerson(id, tr("أمين"), "", "");
+        long a1 = db.addPerson(id, tr("يوسف"), "", 0);
+        long a2 = db.addPerson(id, tr("سارة"), "", 0);
+        long a3 = db.addPerson(id, tr("أمين"), "", 0);
         db.saveExpense(new Model.Expense(0, id, tr("عشاء"), 30000, a1, Split.EQUAL, 0));
         db.saveExpense(new Model.Expense(0, id, tr("سيارة أجرة"), 12000, a2, Split.EQUAL, 1));
         Model.Expense museum = new Model.Expense(0, id, tr("متحف"), 9000, a3, Split.EXCLUDE, 2);
         museum.excluded.add(a2);
         db.saveExpense(museum);
+    }
+
+    /**
+     * The bill from his report: six participants whose amounts were typed into الدفع and nothing added as an
+     * expense, so the screen test can check that the expenses section and the total now carry the real numbers.
+     */
+    private long seedPaidBill(Bills db) {
+        long id = db.addBill(tr("فاتورة") + " 2026/12/24", "MAD");
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(2026, java.util.Calendar.DECEMBER, 24, 12, 0, 0);
+        c.set(java.util.Calendar.MILLISECOND, 0);
+        db.setDate(id, c.getTimeInMillis());
+        db.addPerson(id, tr("سعيد"), tr("الفحم"), 1400);
+        db.addPerson(id, tr("أنس"), tr("اللحم"), 40000);
+        db.addPerson(id, tr("إبراهيم"), tr("الكفتة"), 30000);
+        db.addPerson(id, tr("رشيد"), "", 0);
+        db.addPerson(id, tr("خالد"), "", 0);
+        db.addPerson(id, tr("بوراس"), tr("البنزين"), 12000);
+        return id;
     }
 
     @Override protected void onNewIntent(android.content.Intent in) {

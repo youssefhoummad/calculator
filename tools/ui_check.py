@@ -56,6 +56,8 @@ NEED = {
     'billbottom': ['\u0627\u0644\u062a\u0633\u0648\u064a\u0629', '\u0627\u0644\u062a\u0642\u0631\u064a\u0631'] if AR else ['Settlement', 'Report'],
     'archived': ['\u0627\u0644\u0645\u0624\u0631\u0634\u0641\u0629', '\u0627\u0633\u062a\u0639\u0627\u062f\u0629'] if AR else ['Archived', 'Restore'],
     'billsel2': ['\u0623\u0631\u0634\u0641\u0629', '\u062d\u0630\u0641'] if AR else ['Archive', 'Delete'],
+    'billpaid': ['\u0627\u0644\u0645\u0634\u0627\u0631\u0643\u0648\u0646', '14.00'] if AR else ['Participants', '14.00'],
+    'billpaidbottom': ['\u0627\u0644\u062a\u0633\u0648\u064a\u0629', '834.00'] if AR else ['Settlement', '834.00'],
 }
 if expect == 'bill':
     zero = r'\u062d\u0635\u062a\u0647\s*0\.00' if AR else r'share\s*0\.00'
@@ -66,6 +68,10 @@ if expect == 'report':
     pays = '\u064a\u062f\u0641\u0639 \u0644\u0640' if AR else 'pays'
     if pays not in all_text and settled not in all_text:
         errs.append('the report has no settlement rows')
+# the amounts a participant typed into الدفع must reach the expenses and the total
+EMPTY = '\u0644\u0627 \u062a\u0648\u062c\u062f \u0645\u0635\u0627\u0631\u064a\u0641' if AR else 'No expenses yet'
+if expect in ('billpaid', 'billpaidbottom') and EMPTY in all_text:
+    errs.append('the expenses section is still empty although participants carry amounts')
 if expect == 'billsel2':
     ren = '\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0633\u0645\u064a\u0629' if AR else 'Rename'
     if ren in all_text:

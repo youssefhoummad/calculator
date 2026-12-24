@@ -514,7 +514,7 @@ final class BillUI {
             LinearLayout c = card();
             LinearLayout top = new LinearLayout(a);
             top.setGravity(Gravity.CENTER_VERTICAL);
-            startEnd(top, a.tv(e.title, 16, Theme.txt(), a.ST()),
+            startEnd(top, a.tv(titleOf(e), 16, Theme.txt(), a.ST()),
                     amount(Money.fmt(e.cents, b.currency, a.rtl), 16, Theme.txt(), Gravity.CENTER_VERTICAL), 10);
             c.addView(top, a.lp(-1, -2, 0));
             String payer = names.containsKey(e.payerId) ? names.get(e.payerId) : "";
@@ -583,6 +583,11 @@ final class BillUI {
         a.setScreen(col);
     }
 
+    /** An expense made from a participant's الدفع line carries their item as its title, or nothing at all. */
+    private String titleOf(Model.Expense e) {
+        return e.title == null || e.title.trim().isEmpty() ? tr("دفع") : e.title;
+    }
+
     private String splitText(Model.Expense e, List<Model.Person> people) {
         if (Split.MANUAL.equals(e.mode)) return tr("حصص محددة");
         int n = 0;
@@ -612,7 +617,7 @@ final class BillUI {
         for (Model.Person p : people) names.put(p.id, p.name);
         List<String[]> er = new ArrayList<>();
         for (Model.Expense e : exps)
-            er.add(new String[]{e.title, Money.fmt(e.cents, b.currency, a.rtl),
+            er.add(new String[]{titleOf(e), Money.fmt(e.cents, b.currency, a.rtl),
                     names.containsKey(e.payerId) ? names.get(e.payerId) : "", splitText(e, people)});
         List<String[]> pr = new ArrayList<>();
         for (Model.Person p : people) {
@@ -798,7 +803,7 @@ final class BillUI {
         c.addView(nameF, gap(16));
         final EditText itemF = field("السلعة", editing ? person.item : "", false);
         c.addView(itemF, gap(10));
-        final EditText paidF = field("الدفع", editing ? person.paid : "", false);
+        final EditText paidF = field("الدفع", editing && person.paidCents > 0 ? Money.plain(person.paidCents) : "", true);
         c.addView(paidF, gap(10));
         final Dialog[] holder = new Dialog[1];
         LinearLayout bt = new LinearLayout(a);
@@ -807,9 +812,12 @@ final class BillUI {
             String n = nameF.getText().toString().trim();
             if (n.isEmpty()) { toast("اسم المشارك"); return; }
             String item = itemF.getText().toString().trim();
-            String paid = paidF.getText().toString().trim();
-            if (editing) db.updatePerson(person.id, n, item, paid);
-            else db.addPerson(billId, n, item, paid);
+            // what he typed here is what this person paid, so the bill's expenses and total count it
+            String paidText = paidF.getText().toString().trim();
+            long paidCents = paidText.isEmpty() ? 0 : Money.parse(paidText);
+            if (paidCents < 0) { toast("أدخل مبلغاً صحيحاً"); return; }
+            if (editing) db.updatePerson(person.id, n, item, paidCents);
+            else db.addPerson(billId, n, item, paidCents);
             holder[0].dismiss();
             showBill(billId);
         });
@@ -1145,7 +1153,7 @@ final class BillUI {
                 new float[]{3f, 2f, 2f}, true, 0));
         if (exps.isEmpty()) card.addView(invoiceRow(new String[]{tr("لا توجد مصاريف"), "", ""}, new float[]{3f, 2f, 2f}, false, 0));
         for (Model.Expense e : exps) {
-            card.addView(invoiceRow(new String[]{e.title, Report.iso(Money.fmt(e.cents, b.currency, a.rtl)),
+            card.addView(invoiceRow(new String[]{titleOf(e), Report.iso(Money.fmt(e.cents, b.currency, a.rtl)),
                     names.containsKey(e.payerId) ? names.get(e.payerId) : ""}, new float[]{3f, 2f, 2f}, false, 0));
             TextView sp = a.tv(splitText(e, people), 11.5f, Theme.label(), a.ST());
             sp.setPadding(0, 0, 0, a.dp(4));
