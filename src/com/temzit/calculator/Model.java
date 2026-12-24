@@ -22,8 +22,12 @@ final class Model {
     static final class Person {
         long id, billId;
         String name;
-        /** Optional, free text: what this person brought (السلعة) and how they paid (الدفع). */
-        String item = "", paid = "";
+        /** Optional: what this person brought (السلعة), as free text. */
+        String item = "";
+        /** Old bills kept the الدفع amount here as typed text; it is now read into paidCents and cleared. */
+        String paid = "";
+        /** What this person paid (الدفع), in cents. It is kept as an expense so the bill's totals count it. */
+        long paidCents;
         int pos;
 
         Person(long id, long billId, String name, int pos) {
@@ -35,6 +39,8 @@ final class Model {
         long id, billId, cents, payerId;
         String title, mode;
         int pos;
+        /** The participant whose الدفع line this expense stands for, or 0 for an expense added by hand. */
+        long srcPerson;
         /** Each participant's cut of this expense, in cents, fixed when it was saved. */
         final Map<Long, Long> shares = new LinkedHashMap<>();
         final Set<Long> excluded = new LinkedHashSet<>();

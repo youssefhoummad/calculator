@@ -24,6 +24,7 @@ public class Tests {
         language();
         money();
         split();
+        contributions();
         mini();
         sources(a.length > 0 ? a[0] : "src/com/temzit/calculator");
         System.out.println("passed=" + pass + " failed=" + fail);
@@ -210,6 +211,96 @@ public class Tests {
     }
 
     static MiniLogic keys(String... ks) { MiniLogic m = new MiniLogic(); for (String k : ks) m.press(k); return m; }
+
+    /** A participant built the way the migration reads an old row: the amount still typed as text in الدفع. */
+    static Model.Person person(long id, String name, String item, String paidText) {
+        Model.Person p = new Model.Person(id, 1, name, (int) id - 1);
+        p.item = item;
+        p.paid = paidText;
+        long cents = Money.parse(paidText);
+        p.paidCents = cents > 0 ? cents : 0;
+        return p;
+    }
+
+    /**
+     * His bill of 2026/12/24: six participants, four of them with an amount typed into الدفع and nothing added as
+     * an expense. Version 1.18 kept those amounts as notes, so the page said «لا توجد مصاريف» and «المجموع 0.00».
+     */
+    static void contributions() {
+        List<Model.Person> people = new ArrayList<>();
+        people.add(person(1, "سعيد", "الفحم", "14"));
+        people.add(person(2, "أنس", "اللحم", "400"));
+        people.add(person(3, "إبراهيم", "الكفتة", "300"));
+        people.add(person(4, "رشيد", "", ""));
+        people.add(person(5, "خالد", "", ""));
+        people.add(person(6, "بوراس", "البنزين", "120"));
+
+        // before: the amounts were only notes, so there was nothing to add up
+        Split.Totals before = Split.totals(people, new ArrayList<Model.Expense>());
+        eq("before total", 0L, before.total);
+        eq("before paid is empty", 0, before.paid.size());
+
+        List<Model.Expense> made = Split.contributions(people);
+        eq("four contributions from six participants", 4, made.size());
+        Split.Totals after = Split.totals(people, made);
+        eq("after total", 83400L, after.total);
+        eq("paid سعيد", 1400L, after.paid.get(1L));
+        eq("paid أنس", 40000L, after.paid.get(2L));
+        eq("paid إبراهيم", 30000L, after.paid.get(3L));
+        eq("paid رشيد nothing", false, after.paid.containsKey(4L));
+        eq("paid بوراس", 12000L, after.paid.get(6L));
+        // 834.00 over six people is 139.00 each; splitting each payment on its own moves at most one cent
+        eq("share of the first", 13901L, after.owed.get(1L));
+        eq("share of the third", 13900L, after.owed.get(3L));
+        eq("share of the fifth", 13899L, after.owed.get(5L));
+        long owedSum = 0;
+        for (Long v : after.owed.values()) owedSum += v;
+        eq("the shares add up to the total", 83400L, owedSum);
+        eq("balance سعيد", -12501L, after.balance.get(1L));
+        eq("balance أنس", 26099L, after.balance.get(2L));
+        eq("balance إبراهيم", 16100L, after.balance.get(3L));
+        eq("balance رشيد", -13900L, after.balance.get(4L));
+        eq("balance خالد", -13899L, after.balance.get(5L));
+        eq("balance بوراس", -1899L, after.balance.get(6L));
+        long balSum = 0;
+        for (Long v : after.balance.values()) balSum += v;
+        eq("the balances cancel out", 0L, balSum);
+        long moved = 0;
+        for (Split.Transfer t : after.transfers) moved += t.cents;
+        eq("the payments cover the debts", 42199L, moved);
+        ok("no more payments than participants", after.transfers.size() <= 5);
+        // each expense names the participant who typed the amount, so the expenses section reads correctly
+        eq("first contribution payer", 1L, made.get(0).payerId);
+        eq("first contribution source", 1L, made.get(0).srcPerson);
+        eq("first contribution amount", 1400L, made.get(0).cents);
+        eq("first contribution title", "الفحم", made.get(0).title);
+        eq("last contribution amount", 12000L, made.get(3).cents);
+
+        // text that is not a number was a real note: it makes no expense and stays a note
+        List<Model.Person> note = new ArrayList<>();
+        note.add(person(9, "زبون", "", "دفع نقدا"));
+        eq("a note makes no expense", 0, Split.contributions(note).size());
+        // an amount typed with a space or a decimal still counts
+        List<Model.Person> spaced = new ArrayList<>();
+        spaced.add(person(10, "x", "", "1 200"));
+        eq("spaced amount", 120000L, Split.contributions(spaced).get(0).cents);
+        List<Model.Person> dec = new ArrayList<>();
+        dec.add(person(11, "y", "", "12,50"));
+        eq("decimal amount", 1250L, Split.contributions(dec).get(0).cents);
+        // zero and an empty field make no expense at all
+        List<Model.Person> zero = new ArrayList<>();
+        zero.add(person(12, "z", "", "0"));
+        eq("zero makes no expense", 0, Split.contributions(zero).size());
+
+        // a bill where the participants were added one at a time: the stored contributions are split over all of them
+        List<Long> ids = new ArrayList<>();
+        for (Model.Person p : people) ids.add(p.id);
+        Model.Expense one = Split.contribution(people.get(0), ids);
+        long shareSum = 0;
+        for (Long v : one.shares.values()) shareSum += v;
+        eq("a contribution splits over every participant", 1400L, shareSum);
+        eq("a contribution splits equally", 6667L, Split.contribution(people.get(1), ids).shares.get(1L));
+    }
 
     static void mini() {
         eq("mini empty", "0", keys().main());

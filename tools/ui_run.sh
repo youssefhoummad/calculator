@@ -64,6 +64,17 @@ adb exec-out screencap -p > shots/$NAME-bill-bottom.png
 adb shell uiautomator dump /sdcard/bb.xml >/dev/null; adb pull /sdcard/bb.xml shots/$NAME-bill-bottom.xml >/dev/null
 echo "== bill-bottom"; python3 tools/ui_check.py shots/$NAME-bill-bottom.xml $LANG_ $(W) billbottom || FAIL=1
 fi
+# the bill from his report: participants carry amounts and nothing was added as an expense
+shot bill-paid billpaid --es mode billpaid
+if [ "$TAB" != "true" ]; then
+adb shell am force-stop $P
+adb shell am start -W -n $P/.MainActivity --es lang $LANG_ --es mode billpaid >/dev/null
+sleep 3
+for i in 1 2 3 4 5 6; do adb shell input swipe 540 1900 540 600 300; sleep 1; done
+adb exec-out screencap -p > shots/$NAME-bill-paid-bottom.png
+adb shell uiautomator dump /sdcard/bp.xml >/dev/null; adb pull /sdcard/bp.xml shots/$NAME-bill-paid-bottom.xml >/dev/null
+echo "== bill-paid-bottom"; python3 tools/ui_check.py shots/$NAME-bill-paid-bottom.xml $LANG_ $(W) billpaidbottom || FAIL=1
+fi
 shot bill-sheet nowelcome --es mode billsheet
 shot bill-person person --es mode personsheet
 shot settings settings --es mode settings

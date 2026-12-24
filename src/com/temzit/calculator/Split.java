@@ -93,6 +93,41 @@ final class Split {
         for (Long p : people) e.shares.put(p, fixed.containsKey(p) ? fixed.get(p) : 0L);
     }
 
+    /**
+     * The expenses a bill's participant lines stand for.
+     *
+     * Until now the الدفع field only kept what he typed as a note, so a bill where the amounts were entered on the
+     * participants had no expenses at all: the expenses section said «لا توجد مصاريف» and the total was 0.00. Each
+     * numeric amount becomes the payment it describes: that participant paid it, split equally over the bill.
+     *
+     * @param people the bill's participants in their order, with paidCents set (the legacy text is read into it)
+     */
+    static List<Model.Expense> contributions(List<Model.Person> people) {
+        List<Model.Expense> out = new ArrayList<>();
+        Map<Long, List<Long>> idsByBill = new LinkedHashMap<>();
+        for (Model.Person p : people) {
+            List<Long> ids = idsByBill.get(p.billId);
+            if (ids == null) { ids = new ArrayList<>(); idsByBill.put(p.billId, ids); }
+            ids.add(p.id);
+        }
+        for (Model.Person p : people) {
+            if (p.paidCents <= 0) continue;
+            Model.Expense e = new Model.Expense(0, p.billId, p.item, p.paidCents, p.id, EQUAL, 0);
+            e.srcPerson = p.id;
+            materialise(e, idsByBill.get(p.billId));
+            out.add(e);
+        }
+        return out;
+    }
+
+    /** The expense a participant's own الدفع line stands for, ready to be stored. */
+    static Model.Expense contribution(Model.Person p, List<Long> people) {
+        Model.Expense e = new Model.Expense(0, p.billId, p.item, p.paidCents, p.id, EQUAL, 0);
+        e.srcPerson = p.id;
+        materialise(e, people);
+        return e;
+    }
+
     /** Everything the screens and the report need about one bill. */
     static final class Totals {
         long total;

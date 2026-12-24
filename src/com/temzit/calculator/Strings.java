@@ -122,6 +122,16 @@ final class Strings {
         p("الاسم", "Name");
         p("حاسبة · قسم الفاتورة", "Calculator · Bill split");
         p("الدفع", "Payment");
+        p("سعيد", "Saeed");
+        p("أنس", "Anas");
+        p("إبراهيم", "Ibrahim");
+        p("رشيد", "Rachid");
+        p("خالد", "Khalid");
+        p("بوراس", "Bouras");
+        p("الفحم", "Coal");
+        p("اللحم", "Meat");
+        p("الكفتة", "Kefta");
+        p("البنزين", "Petrol");
         p("تعديل المشارك", "Edit participant");
         p("الإعدادات", "Settings");
         p("المظهر", "Appearance");
