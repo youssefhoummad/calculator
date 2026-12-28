@@ -37,15 +37,15 @@ final class Key extends View {
         p.setStyle(Paint.Style.FILL);
         int bg;
         if (style == EQUALS) bg = down ? 0xFFE6760F : 0xFFFF8719;
-        else bg = down ? 0xFFE9E9E9 : 0xFFFFFFFF;
+        else bg = down ? Theme.keyDown() : Theme.key();
         p.setColor(bg);
         cv.drawRoundRect(new RectF(0, 0, w, h), rad, rad, p);
         int fg;
         switch (style) {
             case EQUALS: fg = 0xFFFFFFFF; break;
             case FUNC: case ICON: case SCI_ON: fg = 0xFFFF8719; break;
-            case SCI: fg = 0xFF6B6B6B; break;
-            default: fg = 0xFF000000;
+            case SCI: fg = Theme.dark ? 0xFFA7A5A1 : 0xFF6B6B6B; break;
+            default: fg = Theme.dark ? 0xFFE9E7E4 : 0xFF000000;
         }
         if (dim) fg = (fg & 0x00FFFFFF) | 0x55000000;
         if (icon == Icons.SWAP) {

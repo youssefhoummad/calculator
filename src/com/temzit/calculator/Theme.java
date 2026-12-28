@@ -18,6 +18,8 @@ final class Theme {
     static int icon()  { return dark ? 0xFFE6E4E1 : 0xFF222222; }
     static int line()  { return dark ? 0xFF2A2C31 : 0xFFDDDDDD; }
     static int chip()  { return dark ? 0xFF23252A : 0xFFF0F0F0; }
+    static int key()     { return dark ? 0xFF23252A : 0xFFFFFFFF; }
+    static int keyDown() { return dark ? 0xFF2E3137 : 0xFFE9E9E9; }
     static int hint()  { return dark ? 0xFF6F6E6B : 0xFFBDBDBD; }
     static int soft()  { return dark ? 0xFF2A2118 : 0xFFFFE6CF; }
     static int field() { return dark ? 0xFF202227 : 0xFFF3F3F3; }
